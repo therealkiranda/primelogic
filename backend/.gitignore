@@ -1,0 +1,14 @@
+/vendor
+/.env
+/.phpunit.cache
+/bootstrap/cache/*.php
+/storage/*.key
+/storage/framework/cache/data/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/storage/logs/*
+/storage/framework/maintenance.php
+/public/storage
+/public/build
+/public/assets
+/storage/framework/maintenance.php

@@ -1,0 +1,75 @@
+<?php
+namespace App\Http\Controllers;
+use App\Models\{User,Product,Order,OrderItem,License,LicenseActivation,SupportTicket,SitePage,Setting,AuditLog};
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\{Auth,DB,Hash,RateLimiter,Storage};
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Carbon;
+
+class ApiController extends Controller {
+ private function audit(Request $r,string $action,$subject=null,array $meta=[]): void {
+  AuditLog::create(['user_id'=>$r->user()?->id,'action'=>$action,'subject_type'=>$subject?get_class($subject):null,'subject_id'=>$subject?->id,'ip_address'=>$r->ip(),'user_agent'=>substr((string)$r->userAgent(),0,500),'metadata'=>$meta,'created_at'=>now()]);
+ }
+ public function register(Request $r) {
+  $v=$r->validate(['name'=>'required|string|max:120','email'=>'required|email:rfc,dns|max:190|unique:users,email','password'=>'required|string|min:10|confirmed','company'=>'nullable|string|max:190']);
+  $u=User::create($v+['role'=>'customer','status'=>'active']);
+  $token=$u->createToken('customer-web')->plainTextToken;
+  return response()->json(['user'=>$u,'token'=>$token],201);
+ }
+ public function login(Request $r) {
+  $v=$r->validate(['email'=>'required|email','password'=>'required|string']);
+  $key='login:'.$r->ip().':'.Str::lower($v['email']);
+  if(RateLimiter::tooManyAttempts($key,8)) return response()->json(['message'=>'Too many login attempts. Try again later.'],429);
+  $u=User::where('email',$v['email'])->first();
+  if(!$u || !Hash::check($v['password'],$u->password) || $u->status!=='active'){RateLimiter::hit($key,60);return response()->json(['message'=>'Invalid credentials.'],422);}
+  RateLimiter::clear($key);$token=$u->createToken('web-session')->plainTextToken;
+  $this->audit($r,'auth.login',$u);
+  return response()->json(['user'=>$u,'token'=>$token]);
+ }
+ public function logout(Request $r){$r->user()->currentAccessToken()?->delete();$this->audit($r,'auth.logout',$r->user());return response()->json(['message'=>'Logged out']);}
+ public function me(Request $r){return response()->json(['user'=>$r->user()]);}
+ public function products(Request $r){$q=Product::where('status','published');if($r->filled('q'))$q->where(fn($x)=>$x->where('name','like','%'.$r->q.'%')->orWhere('summary','like','%'.$r->q.'%'));if($r->filled('category'))$q->where('category',$r->category);return $q->orderByDesc('featured')->orderBy('name')->paginate(min((int)$r->input('per_page',20),100));}
+ public function product(string $slug){return Product::where('slug',$slug)->where('status','published')->firstOrFail();}
+ public function contact(Request $r){$v=$r->validate(['name'=>'required|string|max:120','email'=>'required|email|max:190','phone'=>'nullable|string|max:40','subject'=>'nullable|string|max:190','message'=>'required|string|max:10000']);$ticket=SupportTicket::create(['user_id'=>$r->user()?->id,'subject'=>$v['subject']??'Website enquiry: '.$v['name'],'message'=>"Name: {$v['name']}\nEmail: {$v['email']}\nPhone: ".($v['phone']??'')."\n\n{$v['message']}",'status'=>'open','priority'=>'normal']);return response()->json(['message'=>'Enquiry received.','reference'=>$ticket->id],201);}
+ public function publicConfig(){return response()->json(['brand'=>['name'=>'Prime Logic','legal_name'=>'Divine Skill Development Hub Pvt. Ltd.','tagline'=>"Building Tomorrow's Digital World.",'email'=>'info@primelogic.com.np','domain'=>'www.primelogic.com.np'],'currency'=>['supported'=>['NPR','USD']],'features'=>['customer_portal'=>true,'licensing'=>true]]);}
+ public function publicPage(string $slug){return SitePage::where('slug',$slug)->where('status','published')->firstOrFail();}
+ public function customerOrders(Request $r){return $r->user()->orders()->with('items')->latest()->paginate(20);}
+ public function customerLicenses(Request $r){return $r->user()->licenses()->with('product','activations')->latest()->paginate(20);}
+ public function customerTickets(Request $r){return $r->user()->tickets()->latest()->paginate(20);}
+ public function createTicket(Request $r){$v=$r->validate(['subject'=>'required|string|max:190','message'=>'required|string|max:10000']);return $r->user()->tickets()->create($v+['status'=>'open','priority'=>'normal']);}
+ public function updateProfile(Request $r){$v=$r->validate(['name'=>'sometimes|required|string|max:120','company'=>'nullable|string|max:190','email'=>'sometimes|required|email|unique:users,email,'.$r->user()->id]);$r->user()->update($v);return response()->json(['user'=>$r->user()->fresh()]);}
+ public function checkout(Request $r){
+  $v=$r->validate(['currency'=>'required|in:NPR,USD','items'=>'required|array|min:1|max:30','items.*.product_id'=>'required|integer|exists:products,id','items.*.quantity'=>'required|integer|min:1|max:20','payment_method'=>'nullable|string|max:50']);
+  return DB::transaction(function()use($r,$v){$subtotal=0;$rows=[];foreach($v['items'] as $item){$p=Product::where('id',$item['product_id'])->where('status','published')->lockForUpdate()->firstOrFail();$price=$v['currency']==='NPR'?$p->price_npr:$p->price_usd;if($price===null)throw ValidationException::withMessages(['items'=>'This product requires a quotation and cannot be checked out online.']);$subtotal+=(float)$price*$item['quantity'];$rows[]=[$p,$item['quantity'],$price];}
+   $o=Order::create(['user_id'=>$r->user()->id,'number'=>'PL-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),'currency'=>$v['currency'],'subtotal'=>$subtotal,'tax'=>0,'total'=>$subtotal,'status'=>'pending','payment_status'=>'unpaid','payment_method'=>$v['payment_method']??'manual']);
+   foreach($rows as [$p,$qty,$price])$o->items()->create(['product_id'=>$p->id,'product_name'=>$p->name,'quantity'=>$qty,'unit_price'=>$price,'currency'=>$v['currency'],'billing'=>$p->billing,'license_type'=>$p->billing==='one-time'?'perpetual':'subscription']);
+   $this->audit($r,'order.created',$o,['total'=>$o->total,'currency'=>$o->currency]);return response()->json(['order'=>$o->load('items'),'message'=>'Order created. Payment is pending manual/provider confirmation.'],201);
+  });
+ }
+ public function adminDashboard(){return response()->json(['customers'=>User::where('role','customer')->count(),'products'=>Product::count(),'orders'=>Order::count(),'pending_orders'=>Order::where('status','pending')->count(),'licenses'=>License::count(),'open_tickets'=>SupportTicket::whereIn('status',['open','in_progress'])->count(),'recent_orders'=>Order::with('user')->latest()->limit(10)->get()]);}
+ public function adminProducts(){return Product::latest()->paginate(50);}
+ public function saveProduct(Request $r,?int $id=null){$v=$r->validate(['name'=>'required|string|max:190','slug'=>'required|string|max:190|alpha_dash|unique:products,slug'.($id?','.$id:''),'category'=>'nullable|string|max:100','summary'=>'nullable|string|max:500','description'=>'nullable|string','features'=>'nullable|array','price_npr'=>'nullable|numeric|min:0','price_usd'=>'nullable|numeric|min:0','billing'=>'required|in:one-time,monthly,yearly','deployment'=>'nullable|in:self-hosted,saas,both','version'=>'nullable|string|max:40','status'=>'required|in:draft,published,archived','featured'=>'boolean','activation_limit'=>'integer|min:1|max:1000','maintenance_months'=>'integer|min:0|max:120']);$p=$id?Product::findOrFail($id):new Product();$p->fill($v);$p->save();$this->audit($r,$id?'product.updated':'product.created',$p);return response()->json($p,$id?200:201);}
+ public function adminOrders(){return Order::with('user','items')->latest()->paginate(50);}
+ public function updateOrder(Request $r,int $id){$v=$r->validate(['status'=>'sometimes|in:pending,processing,fulfilled,cancelled,refunded','payment_status'=>'sometimes|in:unpaid,pending,paid,failed,refunded','payment_method'=>'sometimes|string|max:50','notes'=>'nullable|string|max:5000']);return DB::transaction(function()use($r,$id,$v){$o=Order::with('items.product')->lockForUpdate()->findOrFail($id);$o->update($v);$issued=[];if(($v['payment_status']??null)==='paid'){foreach($o->items as $item){if(!$item->product_id)continue;$p=$item->product;if(!$p)continue;$existingCount=License::where('order_id',$o->id)->where('product_id',$item->product_id)->count();$missing=max(0,(int)$item->quantity-$existingCount);$type=$item->billing==='one-time'?'perpetual':'subscription';$expires=$type==='subscription'?now()->add($item->billing==='monthly'?1:12,'months'):null;for($copy=0;$copy<$missing;$copy++){$raw='PL-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4));$license=License::create(['user_id'=>$o->user_id,'product_id'=>$p->id,'order_id'=>$o->id,'key_hash'=>hash('sha256',$raw),'key_prefix'=>substr($raw,0,7),'type'=>$type,'status'=>'active','activation_limit'=>$p->activation_limit,'starts_at'=>now(),'expires_at'=>$expires,'maintenance_until'=>now()->addMonths($p->maintenance_months)]);$issued[]=['license_id'=>$license->id,'product'=>$p->name,'license_key'=>$raw];}}}$this->audit($r,'order.updated',$o,$v+['licenses_issued'=>count($issued)]);return response()->json(['order'=>$o->fresh()->load('items','user'),'issued_licenses'=>$issued]);});}
+ public function adminCustomers(){return User::where('role','customer')->latest()->paginate(50);}
+ public function adminLicenses(){return License::with('user','product','activations')->latest()->paginate(50);}
+ public function revokeLicense(Request $r,int $id){$l=License::findOrFail($id);$l->update(['status'=>'revoked']);$this->audit($r,'license.revoked',$l);return $l;}
+ public function adminTickets(){return SupportTicket::with('user')->latest()->paginate(50);}
+ public function replyTicket(Request $r,int $id){$v=$r->validate(['admin_reply'=>'required|string|max:10000','status'=>'required|in:open,in_progress,answered,closed']);$t=SupportTicket::findOrFail($id);$t->update($v+['closed_at'=>$v['status']==='closed'?now():null]);$this->audit($r,'ticket.replied',$t);return $t;}
+ public function adminPages(){return SitePage::latest()->get();}
+ public function savePage(Request $r,?int $id=null){$v=$r->validate(['slug'=>'required|alpha_dash|max:150|unique:site_pages,slug'.($id?','.$id:''),'title'=>'required|string|max:190','content'=>'nullable|array','meta_title'=>'nullable|string|max:190','meta_description'=>'nullable|string|max:320','status'=>'required|in:draft,published']);$p=$id?SitePage::findOrFail($id):new SitePage();$p->fill($v)->save();$this->audit($r,'cms.page_saved',$p);return response()->json($p,$id?200:201);}
+ public function adminSettings(){return Setting::all()->keyBy('key');}
+ public function saveSettings(Request $r){$v=$r->validate(['settings'=>'required|array|max:100']);foreach($v['settings'] as $key=>$value){if(!preg_match('/^[a-z][a-z0-9_.-]{1,100}$/',$key))continue;Setting::updateOrCreate(['key'=>$key],['value'=>['value'=>$value],'is_public'=>false]);}$this->audit($r,'settings.updated',null,['keys'=>array_keys($v['settings'])]);return response()->json(['message'=>'Settings saved']);}
+ public function activateLicense(Request $r){$v=$r->validate(['license_key'=>'required|string|max:120','domain'=>'required|string|max:253','environment'=>'nullable|in:production,staging,development','instance_id'=>'nullable|string|max:190']);$hash=hash('sha256',strtoupper(trim($v['license_key'])));$l=License::where('key_hash',$hash)->where('status','active')->with('product','activations')->first();if(!$l)return response()->json(['valid'=>false,'message'=>'Invalid or inactive licence.'],403);if($l->expires_at && $l->expires_at->isPast())return response()->json(['valid'=>false,'message'=>'Licence expired.'],403);$domain=$this->normalizeDomain($v['domain']);$existing=$l->activations->firstWhere('domain',$domain);if(!$existing){$staging=$v['environment']??'production';$activeForEnv=$l->activations->where('status','active')->where('environment',$staging)->count();$limit=$staging==='staging'?1:$l->activation_limit;if($activeForEnv >= $limit)return response()->json(['valid'=>false,'message'=>'Activation limit reached.'],409);$existing=$l->activations()->create(['domain'=>$domain,'environment'=>$staging,'instance_hash'=>hash('sha256',$v['instance_id']??Str::uuid()),'status'=>'active','activated_at'=>now(),'last_verified_at'=>now()]);}else{$existing->update(['last_verified_at'=>now(),'status'=>'active']);}
+ $payload=['license_id'=>$l->id,'product'=>$l->product?->slug,'domain'=>$domain,'type'=>$l->type,'issued_at'=>now()->toIso8601String(),'expires_at'=>$l->expires_at?->toIso8601String(),'maintenance_until'=>$l->maintenance_until?->toIso8601String()];$json=json_encode($payload,JSON_UNESCAPED_SLASHES);$secret=base64_decode((string)config('services.license.signing_secret'),true);if(!$secret || strlen($secret)!==SODIUM_CRYPTO_SIGN_SECRETKEYBYTES)return response()->json(['valid'=>true,'payload'=>$payload,'signature'=>null,'warning'=>'Signing key not configured; offline verification unavailable.']);$signature=base64_encode(sodium_crypto_sign_detached($json,$secret));return response()->json(['valid'=>true,'payload'=>$payload,'signature'=>$signature]);}
+ public function validateLicense(Request $r){return $this->activateLicense($r);}
+ public function createLicense(Request $r){
+  $v=$r->validate(['user_id'=>'required|exists:users,id','product_id'=>'required|exists:products,id','type'=>'required|in:perpetual,subscription','activation_limit'=>'nullable|integer|min:1|max:1000','expires_at'=>'nullable|date','maintenance_until'=>'nullable|date','order_id'=>'nullable|exists:orders,id']);
+  $raw='PL-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4));
+  $l=License::create(['user_id'=>$v['user_id'],'product_id'=>$v['product_id'],'order_id'=>$v['order_id']??null,'key_hash'=>hash('sha256',$raw),'key_prefix'=>substr($raw,0,7),'type'=>$v['type'],'status'=>'active','activation_limit'=>$v['activation_limit']??1,'starts_at'=>now(),'expires_at'=>$v['expires_at']??null,'maintenance_until'=>$v['maintenance_until']??null]);
+  $this->audit($r,'license.created',$l);return response()->json(['license'=>$l,'license_key'=>$raw],201);
+ }
+ public function auditLogs(){return AuditLog::with('user:id,name,email')->latest('created_at')->paginate(100);}
+ private function normalizeDomain(string $d):string{$d=strtolower(trim($d));$d=preg_replace('#^https?://#','',$d);$d=explode('/',$d)[0];$d=preg_replace('/:\d+$/','',$d);return rtrim($d,'.');}
+}

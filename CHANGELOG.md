@@ -1,0 +1,19 @@
+# Changelog
+
+## 1.0.0 — 2026-12-19 (audited source package)
+
+- Preserved the homepage Three.js sphere and added pointer-direction, wheel, keyboard and service-tab selection for the service spotlight.
+- Added the requested service labels: Web Design & Development, Web Hosting & Cloud, Mobile App Development and Social Media Marketing.
+- Replaced the static PL orb used by secondary content pages with the shared animated 3D sphere and service selector.
+- Added a homepage selected-projects showcase for Grand Lumiere Hotel PMS and HostPanel.
+- Corrected the single-domain deployment layout: React files now live in `backend/public/assets` and `backend/public/spa`; Laravel's `backend/public/index.php` is preserved.
+- Updated the SPA controller and install/update scripts to use the corrected public layout.
+- Kept customer uploads, storage and `.env` outside release asset synchronization.
+- Added `/api/health` endpoint.
+- Fixed a duplicate React import in ContentPage.
+
+## Known incomplete scope
+
+- Customer portal and most admin data tables remain demo/presentation data and are not fully wired to API endpoints.
+- Payment provider integration, MFA, transactional email, password reset delivery, protected downloads, release distribution and offline licence verification remain incomplete.
+- No target-server deployment or full browser test was performed during packaging.

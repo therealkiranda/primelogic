@@ -1,0 +1,19 @@
+export type Product = { slug:string; name:string; category:string; description:string; longDescription:string; price:number|null; billing:'one-time'|'yearly'|'monthly'; badge:string; initials:string; features:string[]; platform:string; version:string };
+export const catalog: Product[] = [
+ {slug:'hotel-management-system',name:'Hotel Management System',category:'Hospitality',description:'A connected operating system for reservations, front desk, room operations and guest experiences.',longDescription:'Manage the guest journey from reservation to checkout with an integrated hospitality platform designed for independent hotels and growing properties.',price:null,billing:'yearly',badge:'Featured product',initials:'HMS',platform:'Self-hosted / SaaS',version:'1.0',features:['Reservations and booking management','Front desk and room operations','Guest profiles and booking history','Operational reports and dashboards']},
+ {slug:'hostpanel',name:'HostPanel',category:'Infrastructure',description:'A streamlined hosting control panel for managing websites, runtimes and deployments.',longDescription:'Manage websites, PHP and Node.js applications, databases, SSL and deployment workflows from one practical control panel.',price:null,billing:'yearly',badge:'In development',initials:'HP',platform:'Self-hosted',version:'1.0',features:['Website and application management','PHP and Node.js runtime support','Database and SSL management','Git-based deployment workflows']},
+ {slug:'business-suite',name:'Business Suite',category:'Business software',description:'A flexible foundation for business workflows, teams and customer operations.',longDescription:'Bring operational workflows into a single workspace with configurable modules and integrations.',price:null,billing:'yearly',badge:'Coming soon',initials:'BS',platform:'SaaS',version:'Coming soon',features:['Configurable business workflows','Team and role management','Customer and operations workspace','Integration-ready architecture']}
+];
+export const serviceItems = [
+ {icon:'Code2',title:'Web & Software Development',desc:'Custom websites, web applications, SaaS platforms and business systems built around your workflows.',tags:['Laravel','PHP','React','Node.js']},
+ {icon:'Smartphone',title:'Mobile Application Development',desc:'Customer and business applications for Android and iOS, with practical backend integration.',tags:['React Native','Expo','API integration']},
+ {icon:'Cloud',title:'Cloud & AWS Solutions',desc:'Cloud architecture, server deployment, migration, monitoring and cost-aware infrastructure.',tags:['AWS','Linux','Nginx','DevOps']},
+ {icon:'Server',title:'Hosting & Infrastructure',desc:'Website hosting, application deployment, server management, backups and operational support.',tags:['Managed hosting','SSL','Backups']},
+ {icon:'ShieldCheck',title:'Security & Maintenance',desc:'Security hardening, patching, access controls, monitoring and ongoing application maintenance.',tags:['Hardening','Monitoring','Audits']},
+ {icon:'Workflow',title:'IT Consulting & Integration',desc:'Technical planning, system integration and practical guidance for digital transformation.',tags:['Consulting','Automation','Integration']}
+];
+export const plans = [
+ {name:'Launch',price:null,period:'custom',desc:'For a new website or small business application.',features:['Single website / application','SSL configuration','Daily backup configuration','Email support']},
+ {name:'Growth',price:null,period:'custom',desc:'For growing businesses that need more operational support.',features:['Up to 5 websites / apps','Managed deployment support','Monitoring & backup checks','Priority support'],popular:true},
+ {name:'Business',price:null,period:'custom',desc:'For production workloads and tailored infrastructure.',features:['Custom infrastructure plan','Migration and deployment','Security hardening','Dedicated support contact']}
+];
