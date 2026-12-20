@@ -14,6 +14,7 @@ install -o root -g root -m 0644 "$APP_DIR/backend/config/update-public.pem" /etc
 cat > /etc/primelogic-updater/config <<CONF
 APP_DIR='$APP_DIR'
 WEB_USER='$WEB_USER'
+PHP_BIN='$PHP_BIN'
 REPOSITORY='therealkiranda/primelogic'
 PUBLIC_KEY='/etc/primelogic-updater/public.pem'
 CONF
