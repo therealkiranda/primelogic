@@ -10,6 +10,7 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 say(){ printf '\n[Prime Logic] %s\n' "$*"; }
 fail(){ echo "ERROR: $*" >&2; exit 1; }
 [[ ${EUID:-$(id -u)} -eq 0 ]] || fail 'Run: sudo bash install.sh'
+[[ ! -d /opt/hostpanel ]] || fail 'HostPanel detected. Do not run this standalone installer; follow HOSTPANEL-INSTALL.md to preserve HostPanel-managed Nginx configuration.'
 [[ -f "$RELEASE_ROOT/backend/artisan" && -f "$RELEASE_ROOT/frontend/package.json" ]] || fail 'Extract the complete release ZIP before running this script.'
 . /etc/os-release
 [[ "$ID" == ubuntu && "${VERSION_ID%%.*}" -ge 22 ]] || fail 'Ubuntu 22.04 or newer is required.'

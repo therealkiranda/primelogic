@@ -30,3 +30,8 @@
 - Browser / Chrome / mobile touch / target VM Nginx testing: not run; no connected target VM/browser session was available.
 
 This is an audited source package with fixes, not a claim of production certification. Complete the listed integration work and run the target-server acceptance tests before taking commercial payments or publishing it as a finished licensing platform.
+
+
+## HostPanel deployment warning
+
+The generic installer is not safe for the existing HostPanel VM02: it assumes PHP 8.3, installs MySQL/Nginx packages, and rewrites the HostPanel-managed vhost. This package now makes `install.sh` refuse to run when `/opt/hostpanel` is present and includes `HOSTPANEL-INSTALL.md`. Final Nginx integration must be applied through HostPanel's supported custom configuration mechanism; the exact mechanism has not yet been verified against the live panel.

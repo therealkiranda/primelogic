@@ -12,11 +12,9 @@ Single-server Prime Logic corporate website, software catalogue, customer accoun
 
 ## Install
 
-Extract this release ZIP on VM02 and run from the extracted directory:
+**For the existing HostPanel VM02 site, do not run `sudo bash install.sh`.** The generic installer assumes PHP 8.3, installs MySQL/Nginx packages, and rewrites the Nginx vhost. Follow `HOSTPANEL-INSTALL.md` and apply Nginx changes through HostPanel's supported custom configuration mechanism.
 
-```bash
-sudo bash install.sh
-```
+The generic `install.sh` is intended only for a standalone Ubuntu server where it can manage the Nginx vhost itself.
 
 The installer installs/checks server packages, configures MySQL, asks for the initial administrator credentials, installs Laravel dependencies, migrates and seeds the database, builds React, places Vite assets in Laravel's `public/assets/` and the SPA document in `public/spa/index.html` while preserving Laravel's `public/index.php`, configures a single-domain Nginx virtual host, and enables the Laravel queue worker and scheduler.
 
