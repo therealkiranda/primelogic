@@ -64,7 +64,7 @@ fi
 sudo -u "$WEB_USER" "$PHP_BIN" artisan down --retry=60 || true
 UPDATE_APPLIED=1
 write_status "$("$PHP_BIN" -r 'echo json_encode(["state"=>"installing","current_version"=>$argv[1],"target_version"=>$argv[2],"started_at"=>date(DATE_ATOM)]);' "$CURRENT" "$VERSION")"
-rsync -a "$TMP/extract/" "$APP_DIR/" --exclude='.env' --exclude='storage/' --exclude='.git/' --exclude='node_modules/' || fail "Could not copy verified update files."
+rsync -a --exclude='.env' --exclude='storage/' --exclude='.git/' --exclude='node_modules/' "$TMP/extract/" "$APP_DIR/" || fail "Could not copy verified update files."
 chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap/cache"
 cd "$APP_DIR/backend"
 if ! sudo -u "$WEB_USER" "$PHP_BIN" artisan migrate --force; then
@@ -80,6 +80,7 @@ sudo -u "$WEB_USER" "$PHP_BIN" artisan config:cache
 sudo -u "$WEB_USER" "$PHP_BIN" artisan route:cache
 sudo -u "$WEB_USER" "$PHP_BIN" artisan view:cache
 sudo -u "$WEB_USER" "$PHP_BIN" artisan up || true
+systemctl restart primelogic-queue.service 2>/dev/null || true
 cp "$APP_DIR/VERSION" "$BACKUP_ROOT/version-$STAMP.txt" 2>/dev/null || true
 write_status "$("$PHP_BIN" -r 'echo json_encode(["state"=>"completed","current_version"=>$argv[1],"installed_version"=>$argv[2],"finished_at"=>date(DATE_ATOM),"backup"=>"'"$BACKUP_ROOT"'"]);' "$CURRENT" "$VERSION")"
 "$PHP_BIN" -r '$p=$argv[1];$h=is_file($p)?json_decode(file_get_contents($p),true):[];array_unshift($h,["version"=>$argv[2],"installed_at"=>date(DATE_ATOM),"backup"=>$argv[3]]);file_put_contents($p,json_encode(array_slice($h,0,20),JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));' "$STATUS_DIR/history.json" "$VERSION" "$BACKUP_ROOT/code-$STAMP.tar.gz"
