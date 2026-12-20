@@ -15,7 +15,7 @@ type UpdateStatus = {
   history: Array<{ version: string; installed_at: string; backup?: string }>;
 };
 
-const busyStates = ['downloading', 'installing'];
+const busyStates = ['starting', 'downloading', 'installing'];
 const prettyDate = (value?: string | null) => value ? new Date(value).toLocaleString() : '—';
 const prettySize = (value?: number | null) => value ? value > 1024 * 1024 ? (value / 1024 / 1024).toFixed(1) + ' MB' : (value / 1024).toFixed(0) + ' KB' : '—';
 
@@ -55,7 +55,7 @@ export function SystemUpdates() {
     try {
       const result = await api.post<{ message: string }>('/admin/system-updates/install', {});
       setNotice(result.message);
-      await refreshStatus();
+      setSystem(current => current ? { ...current, status: { ...current.status, state: 'starting', message: result.message } } : current);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not start the update.'); }
     finally { setInstalling(false); }
   };
