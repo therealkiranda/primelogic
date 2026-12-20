@@ -42,7 +42,7 @@ mkdir "$TMP/extract"
 unzip -q "$TMP/$PACKAGE" -d "$TMP/extract" || fail "Package archive is invalid."
 [[ -f "$TMP/extract/backend/artisan" && -f "$TMP/extract/VERSION" ]] || fail "Package does not contain a valid Prime Logic application."
 STAMP="$(date +%Y%m%d-%H%M%S)"
-CODE_BACKUP="$CODE_BACKUP"
+CODE_BACKUP="$BACKUP_ROOT/code-$STAMP.tar.gz"
 tar -czf "$CODE_BACKUP" --exclude='backend/.env' --exclude='backend/storage' --exclude='.git' -C "$APP_DIR" . || fail "Code backup failed."
 chown root:root "$CODE_BACKUP"; chmod 600 "$CODE_BACKUP"
 # Keep database credentials and uploaded/customer data outside the release package.
@@ -57,6 +57,8 @@ if command -v mysqldump >/dev/null; then
   MYSQL_PWD="$DB_PASS" mysqldump --single-transaction --routines --triggers -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME" | gzip > "$BACKUP_ROOT/db-$STAMP.sql.gz" || fail "Database backup failed."
   chmod 600 "$BACKUP_ROOT/db-$STAMP.sql.gz"
 fi
+sudo -u "$WEB_USER" "$PHP_BIN" artisan down --retry=60 || true
+UPDATE_APPLIED=1
 write_status "$("$PHP_BIN" -r 'echo json_encode(["state"=>"installing","current_version"=>$argv[1],"target_version"=>$argv[2],"started_at"=>date(DATE_ATOM)]);' "$CURRENT" "$VERSION")"
 rsync -a "$TMP/extract/" "$APP_DIR/" --exclude='.env' --exclude='storage/' --exclude='.git/' --exclude='node_modules/' || fail "Could not copy verified update files."
 chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap/cache"
