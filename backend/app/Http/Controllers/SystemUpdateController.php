@@ -72,7 +72,7 @@ class SystemUpdateController extends Controller
             $process = Process::fromShellCommandline('nohup sudo -n '.escapeshellarg($helper).' >/dev/null 2>&1 </dev/null &');
             $process->setTimeout(5);
             $process->run();
-            if (!$process->isSuccessful()) throw new \\RuntimeException('The updater helper could not be launched.');
+            if (!$process->isSuccessful()) throw new \RuntimeException('The updater helper could not be launched.');
             return response()->json(['message' => 'Update process started. The server will verify the signed package before applying it.'], 202);
         } catch (\Throwable $e) {
             Log::error('Could not start Prime Logic updater: '.$e->getMessage());
