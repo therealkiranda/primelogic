@@ -7,12 +7,14 @@ STATUS_DIR="$APP_DIR/backend/storage/app/updates"
 mkdir -p "$LOG_DIR" "$STATUS_DIR"
 LOG="$LOG_DIR/system-updates.log"
 STATUS="$STATUS_DIR/status.json"
+CODE_BACKUP=""
+UPDATE_APPLIED=0
 exec >>"$LOG" 2>&1
 exec 9>/run/lock/primelogic-update.lock
 flock -n 9 || exit 0
 write_status(){ "$PHP_BIN" -r '$p=$argv[1];$s=json_decode($argv[2],true);@mkdir(dirname($p),0775,true);file_put_contents($p,json_encode($s,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));' "$STATUS" "$1"; chown "$WEB_USER":"$(id -gn "$WEB_USER")" "$STATUS"; chmod 640 "$STATUS"; }
 fail(){ write_status "$("$PHP_BIN" -r 'echo json_encode(["state"=>"failed","message"=>$argv[1],"finished_at"=>date(DATE_ATOM)]);' "$1")"; echo "FAILED: $1"; exit 1; }
-trap 'rc=$?; if [[ $rc -ne 0 ]]; then write_status "{\"state\":\"failed\",\"message\":\"Updater exited unexpectedly. Check system-updates.log.\",\"finished_at\":\"$(date -Is)\"}"; fi' EXIT
+trap 'rc=$?; if [[ $rc -ne 0 ]]; then if [[ "$UPDATE_APPLIED" -eq 1 && -n "$CODE_BACKUP" && -f "$CODE_BACKUP" ]]; then tar -xzf "$CODE_BACKUP" -C "$APP_DIR" || true; chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap/cache" || true; fi; sudo -u "$WEB_USER" "$PHP_BIN" artisan up >/dev/null 2>&1 || true; write_status "{\"state\":\"failed\",\"message\":\"Updater exited unexpectedly. Check system-updates.log.\",\"finished_at\":\"$(date -Is)\"}"; fi' EXIT
 command -v curl >/dev/null && command -v unzip >/dev/null && command -v rsync >/dev/null && [[ -x "$PHP_BIN" ]] || fail "Required updater tools are missing."
 API="https://api.github.com/repos/$REPOSITORY/releases/latest"
 TMP="$(mktemp -d)"
@@ -40,8 +42,9 @@ mkdir "$TMP/extract"
 unzip -q "$TMP/$PACKAGE" -d "$TMP/extract" || fail "Package archive is invalid."
 [[ -f "$TMP/extract/backend/artisan" && -f "$TMP/extract/VERSION" ]] || fail "Package does not contain a valid Prime Logic application."
 STAMP="$(date +%Y%m%d-%H%M%S)"
-tar -czf "$BACKUP_ROOT/code-$STAMP.tar.gz" --exclude='backend/.env' --exclude='backend/storage' --exclude='.git' -C "$APP_DIR" . || fail "Code backup failed."
-chown root:root "$BACKUP_ROOT/code-$STAMP.tar.gz"; chmod 600 "$BACKUP_ROOT/code-$STAMP.tar.gz"
+CODE_BACKUP="$CODE_BACKUP"
+tar -czf "$CODE_BACKUP" --exclude='backend/.env' --exclude='backend/storage' --exclude='.git' -C "$APP_DIR" . || fail "Code backup failed."
+chown root:root "$CODE_BACKUP"; chmod 600 "$CODE_BACKUP"
 # Keep database credentials and uploaded/customer data outside the release package.
 if command -v mysqldump >/dev/null; then
   DBJSON="$("$PHP_BIN" -r 'require $argv[1]."/vendor/autoload.php";$e=Dotenv\Dotenv::createImmutable($argv[1])->safeLoad();echo json_encode([$e["DB_DATABASE"]??"", $e["DB_USERNAME"]??"", $e["DB_PASSWORD"]??"", $e["DB_HOST"]??"127.0.0.1", $e["DB_PORT"]??"3306"]);' "$APP_DIR/backend")"
@@ -59,9 +62,11 @@ rsync -a "$TMP/extract/" "$APP_DIR/" --exclude='.env' --exclude='storage/' --exc
 chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap/cache"
 cd "$APP_DIR/backend"
 if ! sudo -u "$WEB_USER" "$PHP_BIN" artisan migrate --force; then
-  tar -xzf "$BACKUP_ROOT/code-$STAMP.tar.gz" -C "$APP_DIR" || true
+  tar -xzf "$CODE_BACKUP" -C "$APP_DIR" || true
+  UPDATE_APPLIED=0
   chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap/cache" || true
   sudo -u "$WEB_USER" "$PHP_BIN" artisan optimize:clear || true
+  sudo -u "$WEB_USER" "$PHP_BIN" artisan up || true
   fail "Database migrations failed. Previous code restored; database backup retained at $BACKUP_ROOT/db-$STAMP.sql.gz."
 fi
 sudo -u "$WEB_USER" "$PHP_BIN" artisan optimize:clear
@@ -73,6 +78,7 @@ cp "$APP_DIR/VERSION" "$BACKUP_ROOT/version-$STAMP.txt" 2>/dev/null || true
 write_status "$("$PHP_BIN" -r 'echo json_encode(["state"=>"completed","current_version"=>$argv[1],"installed_version"=>$argv[2],"finished_at"=>date(DATE_ATOM),"backup"=>"'"$BACKUP_ROOT"'"]);' "$CURRENT" "$VERSION")"
 "$PHP_BIN" -r '$p=$argv[1];$h=is_file($p)?json_decode(file_get_contents($p),true):[];array_unshift($h,["version"=>$argv[2],"installed_at"=>date(DATE_ATOM),"backup"=>$argv[3]]);file_put_contents($p,json_encode(array_slice($h,0,20),JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));' "$STATUS_DIR/history.json" "$VERSION" "$BACKUP_ROOT/code-$STAMP.tar.gz"
 chown "$WEB_USER":"$(id -gn "$WEB_USER")" "$STATUS_DIR/history.json"; chmod 640 "$STATUS_DIR/history.json"
+UPDATE_APPLIED=0
 rm -rf "$TMP"
 trap - EXIT
 echo "Prime Logic updated from $CURRENT to $VERSION"
