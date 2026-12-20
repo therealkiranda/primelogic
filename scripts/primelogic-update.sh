@@ -49,7 +49,9 @@ if command -v mysqldump >/dev/null; then
   DB_PASS="$(php -r '$x=json_decode($argv[1],true);echo $x[2]??"";' "$DBJSON")"
   DB_HOST="$(php -r '$x=json_decode($argv[1],true);echo $x[3]??"127.0.0.1";' "$DBJSON")"
   DB_PORT="$(php -r '$x=json_decode($argv[1],true);echo $x[4]??"3306";' "$DBJSON")"
-  if [[ -n "$DB_NAME" && -n "$DB_USER" ]]; then MYSQL_PWD="$DB_PASS" mysqldump --single-transaction --routines --triggers -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME" | gzip > "$BACKUP_ROOT/db-$STAMP.sql.gz" || fail "Database backup failed."; chmod 600 "$BACKUP_ROOT/db-$STAMP.sql.gz"; fi
+  [[ -n "$DB_NAME" && -n "$DB_USER" ]] || fail "Could not read database credentials from backend/.env; refusing update without a database backup."
+  MYSQL_PWD="$DB_PASS" mysqldump --single-transaction --routines --triggers -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME" | gzip > "$BACKUP_ROOT/db-$STAMP.sql.gz" || fail "Database backup failed."
+  chmod 600 "$BACKUP_ROOT/db-$STAMP.sql.gz"
 fi
 write_status "$(php -r 'echo json_encode(["state"=>"installing","current_version"=>$argv[1],"target_version"=>$argv[2],"started_at"=>date(DATE_ATOM)]);' "$CURRENT" "$VERSION")"
 rsync -a "$TMP/extract/" "$APP_DIR/" --exclude='.env' --exclude='storage/' --exclude='.git/' --exclude='node_modules/' || fail "Could not copy verified update files."
