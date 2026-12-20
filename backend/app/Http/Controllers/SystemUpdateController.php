@@ -106,7 +106,7 @@ class SystemUpdateController extends Controller
             !sodium_crypto_sign_verify_detached($signature, $raw, $publicKey)) {
             throw new \RuntimeException('Release signature is invalid. Update rejected.');
         }
-        if (empty($manifest['version']) || empty($manifest['tag']) || empty($manifest['package']) ||
+        if (($manifest['schema'] ?? null) !== 1 || ($manifest['product'] ?? null) !== 'primelogic' || ($manifest['algorithm'] ?? null) !== 'Ed25519' || empty($manifest['version']) || empty($manifest['tag']) || empty($manifest['package']) ||
             empty($manifest['sha256']) || !preg_match('/^[a-f0-9]{64}$/i', $manifest['sha256'])) {
             throw new \RuntimeException('Signed manifest has an invalid schema.');
         }
