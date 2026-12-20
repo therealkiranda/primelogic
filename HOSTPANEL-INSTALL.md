@@ -18,7 +18,7 @@ sudo rm -rf /home/primelogic/app/primelogic
 
 ## 2. Build frontend and install Laravel dependencies
 
-Use the existing Node 24, Composer and PHP 8.6. Do not install another PHP or MySQL service.
+Use the existing Node 24, Composer and the site's working PHP CLI/FPM version (PHP 8.5 on the current VM02 setup). Do not install another PHP or MySQL service.
 
 ```bash
 sudo -u primelogic bash -lc '
@@ -91,6 +91,6 @@ curl -I https://primelogic.com.np/
 curl -I https://primelogic.com.np/admin
 ```
 
-## 6. Install the signed update runner (required for Admin → Settings → System Updates)\n\nThe updater uses a root-owned helper with a narrowly scoped sudoers rule. It verifies the signed release manifest and package hash before touching application files. It creates code and database backups under `/var/backups/primelogic`, and never overwrites `.env` or `backend/storage`.\n\n```bash\nsudo env APP_DIR=/home/primelogic/app WEB_USER=primelogic bash /home/primelogic/app/scripts/install-updater-helper.sh\nsudo visudo -cf /etc/sudoers.d/primelogic-updater\n```\n\n`WEB_USER` must be the actual PHP-FPM pool user for this HostPanel site. Confirm it from the site's HostPanel PHP-FPM configuration before running the command. Do not edit HostPanel-generated Nginx files.\n\n## Validation limits
+## 6. Install the signed update runner (required for Admin → Settings → System Updates)\n\nThe updater uses a root-owned helper with a narrowly scoped sudoers rule. It verifies the signed release manifest and package hash before touching application files. It creates code and database backups under `/var/backups/primelogic`, and never overwrites `.env` or `backend/storage`.\n\n```bash\nsudo env APP_DIR=/home/primelogic/app WEB_USER=primelogic PHP_BIN=/usr/bin/php8.5 bash /home/primelogic/app/scripts/install-updater-helper.sh\nsudo visudo -cf /etc/sudoers.d/primelogic-updater\n```\n\n`WEB_USER` must be the actual PHP-FPM pool user for this HostPanel site. Confirm it from the site's HostPanel PHP-FPM configuration before running the command. Do not edit HostPanel-generated Nginx files.\n\n## Validation limits
 
 PHP syntax passed for 43 files; shell syntax passed for `install.sh` and `update.sh`; ZIP integrity passed. Frontend dependency installation/build, Composer/PHPUnit, live Nginx routing and browser acceptance tests were not run in the packaging environment. This is not a production-certified commercial platform; see `AUDIT-REPORT.md` for incomplete functionality.
