@@ -46,6 +46,17 @@ class SystemUpdateController extends Controller
                 ],
             ]);
         } catch (\Throwable $e) {
+            if (str_contains($e->getMessage(), 'No signed GitHub release has been published yet')) {
+                $versionFile = base_path('../VERSION');
+                $installed = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '1.0.0';
+                return response()->json([
+                    'installed_version' => $installed ?: '1.0.0',
+                    'latest_version' => null,
+                    'update_available' => false,
+                    'release' => null,
+                    'message' => 'No signed release has been published yet. This installation is configured to check the official GitHub release channel.',
+                ]);
+            }
             Log::warning('Prime Logic update check failed: '.$e->getMessage());
             return response()->json(['message' => 'Could not verify the latest release: '.$e->getMessage()], 502);
         }
