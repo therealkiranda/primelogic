@@ -12,7 +12,7 @@ class ApiController extends Controller {
   AuditLog::create(['user_id'=>$r->user()?->id,'action'=>$action,'subject_type'=>$subject?get_class($subject):null,'subject_id'=>$subject?->id,'ip_address'=>$r->ip(),'user_agent'=>substr((string)$r->userAgent(),0,500),'metadata'=>$meta,'created_at'=>now()]);
  }
  public function register(Request $r) {
-  $v=$r->validate(['name'=>'required|string|max:120','email'=>'required|email:rfc,dns|max:190|unique:users,email','password'=>'required|string|min:10|confirmed','company'=>'nullable|string|max:190']);
+  $v=$r->validate(['name'=>'required|string|max:120','email'=>'required|email:rfc|max:190|unique:users,email','password'=>'required|string|min:10|confirmed','company'=>'nullable|string|max:190']);
   $u=User::create($v+['role'=>'customer','status'=>'active']);
   $token=$u->createToken('customer-web')->plainTextToken;
   return response()->json(['user'=>$u,'token'=>$token],201);
