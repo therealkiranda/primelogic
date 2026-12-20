@@ -62,9 +62,10 @@ class SystemUpdateController extends Controller
         }
         try {
             // Fixed executable and no user-controlled arguments: sudoers can safely allow only this command.
-            $process = new Process(['sudo', '-n', $helper]);
-            $process->setTimeout(8);
-            $process->start();
+            $process = Process::fromShellCommandline('nohup sudo -n '.escapeshellarg($helper).' >/dev/null 2>&1 </dev/null &');
+            $process->setTimeout(5);
+            $process->run();
+            if (!$process->isSuccessful()) throw new \\RuntimeException('The updater helper could not be launched.');
             return response()->json(['message' => 'Update process started. The server will verify the signed package before applying it.'], 202);
         } catch (\Throwable $e) {
             Log::error('Could not start Prime Logic updater: '.$e->getMessage());
