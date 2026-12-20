@@ -84,6 +84,9 @@ class SystemUpdateController extends Controller
     {
         $repo = config('updates.repository');
         $response = Http::acceptJson()->withUserAgent('PrimeLogic-Updater/1.0')->timeout(20)->get("https://api.github.com/repos/{$repo}/releases/latest");
+        if ($response->status() === 404) {
+            throw new \RuntimeException('No signed GitHub release has been published yet. The update checker is configured and will detect the first published release.');
+        }
         if (!$response->successful()) {
             throw new \RuntimeException('GitHub returned HTTP '.$response->status().'.');
         }
