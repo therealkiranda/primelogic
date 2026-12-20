@@ -25,11 +25,15 @@ curl -fsSL --retry 3 "$API" -o "$TMP/release.json" || fail "Could not reach GitH
 asset_url(){ "$PHP_BIN" -r '$j=json_decode(file_get_contents($argv[1]),true);foreach(($j["assets"]??[]) as $a)if($a["name"]===$argv[2]){echo $a["browser_download_url"];exit(0);}exit(1);' "$TMP/release.json" "$1"; }
 for name in manifest.json manifest.sig; do url="$(asset_url "$name")" || fail "Release missing $name"; curl -fsSL "$url" -o "$TMP/$name" || fail "Could not download $name"; done
 openssl pkeyutl -verify -pubin -inkey "$PUBLIC_KEY" -rawin -in "$TMP/manifest.json" -sigfile <(base64 -d "$TMP/manifest.sig") >/dev/null 2>&1 || fail "Ed25519 release signature verification failed."
+SCHEMA="$("$PHP_BIN" -r '$m=json_decode(file_get_contents($argv[1]),true);echo $m["schema"]??"";' "$TMP/manifest.json")"
+PRODUCT="$("$PHP_BIN" -r '$m=json_decode(file_get_contents($argv[1]),true);echo $m["product"]??"";' "$TMP/manifest.json")"
+ALGORITHM="$("$PHP_BIN" -r '$m=json_decode(file_get_contents($argv[1]),true);echo $m["algorithm"]??"";' "$TMP/manifest.json")"
+RELEASE_TAG="$("$PHP_BIN" -r '$m=json_decode(file_get_contents($argv[1]),true);echo $m["tag_name"]??"";' "$TMP/release.json")"
 VERSION="$("$PHP_BIN" -r '$m=json_decode(file_get_contents($argv[1]),true);echo $m["version"]??"";' "$TMP/manifest.json")"
 TAG="$("$PHP_BIN" -r '$m=json_decode(file_get_contents($argv[1]),true);echo $m["tag"]??"";' "$TMP/manifest.json")"
 PACKAGE="$("$PHP_BIN" -r '$m=json_decode(file_get_contents($argv[1]),true);echo $m["package"]??"";' "$TMP/manifest.json")"
 HASH="$("$PHP_BIN" -r '$m=json_decode(file_get_contents($argv[1]),true);echo $m["sha256"]??"";' "$TMP/manifest.json")"
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ && "$TAG" == "v$VERSION" && "$PACKAGE" == "primelogic-update.zip" && "$HASH" =~ ^[a-f0-9]{64}$ ]] || fail "Signed manifest schema or release identity is invalid."
+[[ "$SCHEMA" == "1" && "$PRODUCT" == "primelogic" && "$ALGORITHM" == "Ed25519" && "$RELEASE_TAG" == "$TAG" && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ && "$TAG" == "v$VERSION" && "$PACKAGE" == "primelogic-update.zip" && "$HASH" =~ ^[a-f0-9]{64}$ ]] || fail "Signed manifest schema or release identity is invalid."
 CURRENT="$(cat "$APP_DIR/VERSION" 2>/dev/null || echo 1.0.0)"
 if [[ "$(printf '%s
 ' "$CURRENT" "$VERSION" | sort -V | tail -n1)" != "$VERSION" || "$CURRENT" == "$VERSION" ]]; then fail "Release $VERSION is not newer than installed $CURRENT."; fi
