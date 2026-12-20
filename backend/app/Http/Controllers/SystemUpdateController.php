@@ -61,6 +61,13 @@ class SystemUpdateController extends Controller
             ], 503);
         }
         try {
+            // Verify the narrowly scoped sudoers permission before returning an asynchronous start response.
+            $permission = new Process(['sudo', '-n', '-l', $helper]);
+            $permission->setTimeout(3);
+            $permission->run();
+            if (!$permission->isSuccessful()) {
+                return response()->json(['message' => 'The web server user is not authorized to run the secure updater. Reinstall the updater helper and sudoers rule.'], 503);
+            }
             // Fixed executable and no user-controlled arguments: sudoers can safely allow only this command.
             $process = Process::fromShellCommandline('nohup sudo -n '.escapeshellarg($helper).' >/dev/null 2>&1 </dev/null &');
             $process->setTimeout(5);
