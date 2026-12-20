@@ -1,0 +1,35 @@
+name: Prime Logic CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Frontend typecheck and production build
+        working-directory: frontend
+        run: |
+          npm install --no-audit --no-fund
+          npm run typecheck
+          npm run build
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, curl, bcmath, pdo_mysql, pdo_sqlite, zip
+          tools: composer:v2
+      - name: PHP dependencies and syntax
+        run: |
+          composer validate --no-check-publish --working-dir=backend
+          composer install --no-interaction --prefer-dist --working-dir=backend
+          find backend -path backend/vendor -prune -o -name '*.php' -type f -print0 | xargs -0 -n1 php -l
+      - name: Installer and updater shell syntax
+        run: |
+          bash -n install.sh update.sh scripts/install-updater-helper.sh scripts/primelogic-update.sh
