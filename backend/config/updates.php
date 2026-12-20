@@ -5,5 +5,5 @@ return [
     'status_file' => storage_path('app/updates/status.json'),
     'history_file' => storage_path('app/updates/history.json'),
     'helper' => env('PRIMELOGIC_UPDATE_HELPER', '/usr/local/sbin/primelogic-update'),
-    'installed_version_file' => base_path('../../VERSION'),
+    'installed_version_file' => base_path('../VERSION'),
 ];
