@@ -40,19 +40,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y zip rsync
           mkdir -p /tmp/primelogic-package/primelogic
-          rsync -a ./ /tmp/primelogic-package/primelogic/ \\
-            --exclude='.git/' \\
-            --exclude='backend/.env' \\
-            --exclude='backend/vendor/' \\
-            --exclude='backend/storage/' \\
-            --exclude='backend/bootstrap/cache/' \\
-            --exclude='frontend/node_modules/' \\
-            --exclude='frontend/dist/' \\
-            --exclude='frontend/.env.production' \\
-            --exclude='backend/public/assets/' \\
-            --exclude='backend/public/spa/' \\
-            --exclude='AUDIT-REPORT.md' \\
-            --exclude='VALIDATION.md'
+          rsync -a ./ /tmp/primelogic-package/primelogic/ --exclude='.git/' --exclude='backend/.env' --exclude='backend/vendor/' --exclude='backend/storage/' --exclude='backend/bootstrap/cache/' --exclude='frontend/node_modules/' --exclude='frontend/dist/' --exclude='frontend/.env.production' --exclude='backend/public/assets/' --exclude='backend/public/spa/' --exclude='AUDIT-REPORT.md' --exclude='VALIDATION.md'
           cd /tmp/primelogic-package
           zip -qr "$GITHUB_WORKSPACE/primelogic-v1.0.0-source.zip" primelogic
           unzip -t "$GITHUB_WORKSPACE/primelogic-v1.0.0-source.zip"
