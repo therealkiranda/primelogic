@@ -30,7 +30,13 @@ write_status() {
 restore_previous() {
   if [[ "$UPDATE_APPLIED" -eq 1 ]]; then
     echo "Restoring previous application files."
-    if [[ -n "$CODE_BACKUP" && -f "$CODE_BACKUP" ]]; then tar -xzf "$CODE_BACKUP" -C "$APP_DIR" || true; fi
+    if [[ -n "$CODE_BACKUP" && -f "$CODE_BACKUP" ]]; then
+      RESTORE_DIR="$(mktemp -d)"
+      if tar -xzf "$CODE_BACKUP" -C "$RESTORE_DIR"; then
+        rsync -a --delete --exclude='backend/.env' --exclude='backend/storage/' --exclude='.git/' --exclude='backend/public/storage' "$RESTORE_DIR/" "$APP_DIR/" || true
+      fi
+      rm -rf "$RESTORE_DIR"
+    fi
     if [[ -n "$DB_BACKUP" && -f "$DB_BACKUP" && -n "$DB_NAME" && -n "$DB_USER" ]]; then
       echo "Restoring database backup."
       if ! gzip -dc "$DB_BACKUP" | MYSQL_PWD="$DB_PASS" mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME"; then
@@ -120,7 +126,7 @@ chown root:root "$DB_BACKUP"; chmod 600 "$DB_BACKUP"
 (cd "$APP_DIR/backend" && sudo -u "$WEB_USER" "$PHP_BIN" artisan down --retry=60) || fail "Could not enable maintenance mode."
 UPDATE_APPLIED=1
 write_status "$("$PHP_BIN" -r 'echo json_encode(["state"=>"installing","current_version"=>$argv[1],"target_version"=>$argv[2],"started_at"=>date(DATE_ATOM)]);' "$CURRENT" "$VERSION")"
-rsync -a --exclude='.env' --exclude='storage/' --exclude='.git/' --exclude='node_modules/' --exclude='frontend/.env.production' "$TMP/extract/" "$APP_DIR/" || fail "Could not copy verified update files."
+rsync -a --delete --exclude='backend/.env' --exclude='backend/storage/' --exclude='.git/' --exclude='node_modules/' --exclude='frontend/.env.production' --exclude='backend/public/storage' "$TMP/extract/" "$APP_DIR/" || fail "Could not copy verified update files."
 chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/app" "$APP_DIR/backend/bootstrap" "$APP_DIR/backend/config" "$APP_DIR/backend/database" "$APP_DIR/backend/public" "$APP_DIR/backend/routes" "$APP_DIR/backend/vendor" "$APP_DIR/frontend" 2>/dev/null || true
 (cd "$APP_DIR/backend" && sudo -u "$WEB_USER" "$PHP_BIN" artisan migrate --force) || fail "Database migrations failed; previous code and database will be restored."
 (cd "$APP_DIR/backend" && sudo -u "$WEB_USER" "$PHP_BIN" artisan optimize:clear) || fail "Laravel cache clear failed."
