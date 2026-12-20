@@ -69,8 +69,16 @@ jobs:
           SIGNING_KEY: ${{ secrets.PRIMELOGIC_UPDATE_SIGNING_KEY }}
         run: |
           test -n "$SIGNING_KEY" || { echo "PRIMELOGIC_UPDATE_SIGNING_KEY secret is missing"; exit 1; }
-          printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/primelogic-signing-key.pem"
-          chmod 600 "$RUNNER_TEMP/primelogic-signing-key.pem"
+          node <<'NODE'
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const raw = (process.env.SIGNING_KEY || '').trim();
+          if (!raw) throw new Error('Signing key secret is empty.');
+          const pem = raw.replace(/\\n/g, '\n');
+          const key = crypto.createPrivateKey(pem);
+          if (key.asymmetricKeyType !== 'ed25519') throw new Error('Signing secret must be an Ed25519 PKCS#8 private key.');
+          fs.writeFileSync(process.env.RUNNER_TEMP + '/primelogic-signing-key.pem', pem + '\n', { mode: 0o600 });
+          NODE
           node <<'NODE'
           const fs = require('fs');
           const crypto = require('crypto');
