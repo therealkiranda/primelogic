@@ -46,7 +46,7 @@ jobs:
           cp frontend/dist/index.html backend/public/spa/index.html
           rsync -a --delete frontend/dist/assets/ backend/public/assets/
           rsync -a frontend/dist/ backend/public/ --exclude=index.html --exclude=assets/
-          rsync -a ./ /tmp/primelogic-package/primelogic/ --exclude='.git/' --exclude='backend/.env' --exclude='backend/storage/logs/*' --exclude='frontend/node_modules/' --exclude='frontend/.env.production' --exclude='AUDIT-REPORT.md' --exclude='VALIDATION.md'
+          rsync -a ./ /tmp/primelogic-package/primelogic/ --exclude='.git/' --exclude='backend/.env' --exclude='backend/storage/logs/*' --exclude='backend/.phpunit.result.cache' --exclude='*.tsbuildinfo' --exclude='frontend/node_modules/' --exclude='frontend/.env.production' --exclude='AUDIT-REPORT.md' --exclude='VALIDATION.md'
           cd /tmp/primelogic-package
           zip -qr "$GITHUB_WORKSPACE/primelogic-v1.0.0-final.zip" primelogic
           unzip -t "$GITHUB_WORKSPACE/primelogic-v1.0.0-final.zip"
