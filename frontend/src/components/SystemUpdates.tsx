@@ -37,7 +37,7 @@ export function SystemUpdates() {
     try {
       const result = await api.get<UpdateCheck>('/admin/system-updates/check');
       setCheck(result);
-      setNotice(result.update_available ? 'A verified update is available.' : 'This installation is up to date.');
+      setNotice(result.release ? (result.update_available ? 'A verified update is available.' : 'This installation is up to date.') : '');
       await refreshStatus();
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to check for updates.'); }
     finally { setChecking(false); }
