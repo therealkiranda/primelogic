@@ -32,7 +32,7 @@ jobs:
           composer install --no-interaction --prefer-dist --working-dir=backend
           find backend -path backend/vendor -prune -o -name '*.php' -type f -print0 | xargs -0 -n1 php -l
           cd backend
-          php artisan test
+          vendor/bin/phpunit --configuration phpunit.xml
       - name: Installer and updater shell syntax
         run: |
           bash -n install.sh update.sh scripts/install-updater-helper.sh scripts/primelogic-update.sh
