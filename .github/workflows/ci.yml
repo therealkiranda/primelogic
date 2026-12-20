@@ -16,7 +16,7 @@ jobs:
           SIGNING_KEY: ${{ secrets.PRIMELOGIC_UPDATE_SIGNING_KEY }}
         run: |
           test -n "$SIGNING_KEY" || { echo "PRIMELOGIC_UPDATE_SIGNING_KEY secret is missing"; exit 1; }
-          printf '%s\\n' "$SIGNING_KEY" > "$RUNNER_TEMP/primelogic-signing-key.pem"
+          printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/primelogic-signing-key.pem"
           chmod 600 "$RUNNER_TEMP/primelogic-signing-key.pem"
           node <<'NODE'
           const fs = require('fs');
