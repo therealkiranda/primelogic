@@ -31,7 +31,17 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.3"
+          extensions: mbstring, xml, curl, bcmath, pdo_mysql, pdo_sqlite, zip
           tools: composer:v2
+      - name: Validate backend and updater before release packaging
+        run: |
+          mkdir -p backend/bootstrap/cache backend/storage/framework/cache/data backend/storage/framework/sessions backend/storage/framework/views backend/storage/logs
+          cd backend
+          composer install --no-interaction --prefer-dist
+          vendor/bin/phpunit --configuration phpunit.xml
+          php artisan route:list --except-vendor
+          cd ..
+          bash -n install.sh update.sh scripts/install-updater-helper.sh scripts/primelogic-update.sh
       - name: Build frontend
         working-directory: frontend
         run: |
