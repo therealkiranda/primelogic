@@ -11,7 +11,7 @@ class SystemUpdateController extends Controller
 {
     public function status(): JsonResponse
     {
-        $versionFile = base_path('../../VERSION');
+        $versionFile = base_path('../VERSION');
         $installed = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '1.0.0';
         $statusFile = config('updates.status_file');
         $status = is_file($statusFile) ? json_decode((string) file_get_contents($statusFile), true) : null;
@@ -29,7 +29,7 @@ class SystemUpdateController extends Controller
     {
         try {
             $release = $this->latestVerifiedRelease();
-            $versionFile = base_path('../../VERSION');
+            $versionFile = base_path('../VERSION');
             $installed = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '1.0.0';
             return response()->json([
                 'installed_version' => $installed ?: '1.0.0',
@@ -76,7 +76,7 @@ class SystemUpdateController extends Controller
     private function latestVerifiedRelease(): array
     {
         $repo = config('updates.repository');
-        $response = Http::acceptJson()->timeout(20)->get("https://api.github.com/repos/{$repo}/releases/latest");
+        $response = Http::acceptJson()->withUserAgent('PrimeLogic-Updater/1.0')->timeout(20)->get("https://api.github.com/repos/{$repo}/releases/latest");
         if (!$response->successful()) {
             throw new \RuntimeException('GitHub returned HTTP '.$response->status().'.');
         }
