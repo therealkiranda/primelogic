@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_DIR="${APP_DIR:-/home/primelogic/app}"
 WEB_USER="${WEB_USER:-}"
 [[ $EUID -eq 0 ]] || { echo "Run with sudo: APP_DIR=/home/primelogic/app WEB_USER=primelogic bash scripts/install-updater-helper.sh"; exit 1; }
@@ -15,7 +16,7 @@ REPOSITORY='therealkiranda/primelogic'
 PUBLIC_KEY='/etc/primelogic-updater/public.pem'
 CONF
 chmod 600 /etc/primelogic-updater/config
-install -o root -g root -m 0755 scripts/primelogic-update.sh /usr/local/sbin/primelogic-update
+install -o root -g root -m 0755 "$ROOT_DIR/scripts/primelogic-update.sh" /usr/local/sbin/primelogic-update
 printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/primelogic-update\n' "$WEB_USER" > /etc/sudoers.d/primelogic-updater
 chmod 440 /etc/sudoers.d/primelogic-updater
 visudo -cf /etc/sudoers.d/primelogic-updater
