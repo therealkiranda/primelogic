@@ -4,9 +4,10 @@ import { api } from '../lib/api';
 
 type UpdateCheck = {
   installed_version: string;
-  latest_version: string;
+  latest_version: string | null;
   update_available: boolean;
-  release: { tag: string; name: string; notes: string; published_at: string | null; package_size: number | null; verified: boolean; sha256: string };
+  message?: string;
+  release: { tag: string; name: string; notes: string; published_at: string | null; package_size: number | null; verified: boolean; sha256: string } | null;
 };
 type UpdateStatus = {
   installed_version: string;
@@ -50,7 +51,7 @@ export function SystemUpdates() {
   }, [system, refreshStatus]);
 
   const installUpdate = async () => {
-    if (!check?.update_available || !check.release.verified || !system?.runner_configured) return;
+    if (!check?.update_available || !check.release?.verified || !system?.runner_configured) return;
     setInstalling(true); setError(''); setNotice('');
     try {
       const result = await api.post<{ message: string }>('/admin/system-updates/install', {});
@@ -71,14 +72,14 @@ export function SystemUpdates() {
     </div>
     <div className="system-update-version-grid">
       <div className="admin-panel system-version-card"><small>INSTALLED VERSION</small><strong>v{system?.installed_version || check?.installed_version || '1.0.0'}</strong><span>Current server installation</span></div>
-      <div className="admin-panel system-version-card"><small>LATEST RELEASE</small><strong>{check ? 'v' + check.latest_version : 'Not checked'}</strong><span>{check?.release?.published_at ? 'Published ' + prettyDate(check.release.published_at) : 'GitHub release channel'}</span></div>
-      <div className="admin-panel system-version-card"><small>PACKAGE SECURITY</small><strong className="system-security-value">{check?.release?.verified ? 'Verified' : 'Not verified'}</strong><span>{check?.release?.verified ? 'Ed25519 signature + SHA-256' : 'A release must pass verification'}</span></div>
+      <div className="admin-panel system-version-card"><small>LATEST RELEASE</small><strong>{check?.latest_version ? 'v' + check.latest_version : check ? 'Not published' : 'Not checked'}</strong><span>{check?.release?.published_at ? 'Published ' + prettyDate(check.release.published_at) : 'GitHub release channel'}</span></div>
+      <div className="admin-panel system-version-card"><small>PACKAGE SECURITY</small><strong className="system-security-value">{check?.release?.verified ? 'Verified' : check ? 'Awaiting release' : 'Not verified'}</strong><span>{check?.release?.verified ? 'Ed25519 signature + SHA-256' : check ? 'Waiting for the first signed release' : 'A release must pass verification'}</span></div>
     </div>
     {error && <div className="system-update-alert is-error"><AlertCircle size={17}/><span>{error}</span></div>}
     {notice && <div className="system-update-alert is-success"><CheckCircle2 size={17}/><span>{notice}</span></div>}
     <div className="admin-panel system-release-panel">
       <div className="panel-heading"><h3>Release information</h3>{check?.release?.verified && <span className="status-pill status-green"><ShieldCheck size={13}/> Signature verified</span>}</div>
-      {check ? <>
+      {check?.release ? <>
         <div className="system-release-title"><div><h4>{check.release.name}</h4><p>Release tag {check.release.tag} · Package {prettySize(check.release.package_size)}</p></div><span className={'status-pill ' + (check.update_available ? 'status-blue' : 'status-green')}>{check.update_available ? 'Update available' : 'Up to date'}</span></div>
         <div className="system-release-notes">{check.release.notes || 'No release notes were published.'}</div>
         <div className="system-checksum"><small>SHA-256</small><code>{check.release.sha256}</code></div>
@@ -89,7 +90,7 @@ export function SystemUpdates() {
           <a href="https://github.com/therealkiranda/primelogic/releases" target="_blank" rel="noreferrer">View GitHub releases <ExternalLink size={13}/></a>
         </div>
         {!system?.runner_configured && <div className="system-runner-warning"><AlertCircle size={16}/><span>Secure update runner is not installed on this server. Install it once using <code>scripts/install-updater-helper.sh</code> as root. Updates remain disabled until then.</span></div>}
-      </> : <div className="system-empty"><Clock3 size={23}/><p>Check GitHub to load the latest signed release.</p></div>}
+      </> : check ? <div className="system-empty"><Clock3 size={23}/><p>{check.message || 'No signed release is available yet.'}</p></div> : <div className="system-empty"><Clock3 size={23}/><p>Check GitHub to load the latest signed release.</p></div>}
     </div>
     {system && system.status.state !== 'idle' && <div className="admin-panel system-progress-panel">
       <div className="panel-heading"><h3>Update activity</h3><span className={'status-pill ' + (state === 'completed' ? 'status-green' : state === 'failed' ? 'status-amber' : 'status-blue')}>{state}</span></div>
