@@ -214,6 +214,9 @@ if [[ ! -d "$APP_DIR/.git" ]]; then
   git commit -m "Prime Logic v$VERSION"
   git tag -a "v$VERSION" -m "Prime Logic v$VERSION"
 fi
-say 'Installing the root-owned signed update runner'\nAPP_DIR="$APP_DIR" WEB_USER=www-data bash "$APP_DIR/scripts/install-updater-helper.sh"\n\nsay 'Installation finished. Verify /, /admin, /api/health and /up.'
+say 'Installing the root-owned signed update runner'
+APP_DIR="$APP_DIR" WEB_USER=www-data bash "$APP_DIR/scripts/install-updater-helper.sh"
+
+say 'Installation finished. Verify /, /admin, /api/health and /up.'
 printf 'Website: https://%s/\nAdmin: https://%s/admin\nAPI health: https://%s/api/health\nPrivate app: %s\nInstall log: %s\n' "$DOMAIN" "$DOMAIN" "$DOMAIN" "$APP_DIR" "$LOG_FILE"
 echo 'The initial Git commit and v1.0.0 tag are local only. Push them to GitHub after final acceptance.'
