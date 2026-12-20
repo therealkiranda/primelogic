@@ -28,7 +28,8 @@ PACKAGE="$(php -r '$m=json_decode(file_get_contents($argv[1]),true);echo $m["pac
 HASH="$(php -r '$m=json_decode(file_get_contents($argv[1]),true);echo $m["sha256"]??"";' "$TMP/manifest.json")"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ && "$TAG" == "v$VERSION" && "$PACKAGE" == "primelogic-update.zip" && "$HASH" =~ ^[a-f0-9]{64}$ ]] || fail "Signed manifest schema or release identity is invalid."
 CURRENT="$(cat "$APP_DIR/VERSION" 2>/dev/null || echo 1.0.0)"
-if [[ "$(printf '%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n1)" != "$VERSION" || "$CURRENT" == "$VERSION" ]]; then fail "Release $VERSION is not newer than installed $CURRENT."; fi
+if [[ "$(printf '%s
+' "$CURRENT" "$VERSION" | sort -V | tail -n1)" != "$VERSION" || "$CURRENT" == "$VERSION" ]]; then fail "Release $VERSION is not newer than installed $CURRENT."; fi
 write_status "$(php -r 'echo json_encode(["state"=>"downloading","current_version"=>$argv[1],"target_version"=>$argv[2],"started_at"=>date(DATE_ATOM)]);' "$CURRENT" "$VERSION")"
 PACKAGE_URL="$(asset_url "$PACKAGE")" || fail "Release package missing."
 curl -fL --retry 3 "$PACKAGE_URL" -o "$TMP/$PACKAGE" || fail "Package download failed."
@@ -42,7 +43,7 @@ tar -czf "$BACKUP_ROOT/code-$STAMP.tar.gz" --exclude='backend/.env' --exclude='b
 chown root:root "$BACKUP_ROOT/code-$STAMP.tar.gz"; chmod 600 "$BACKUP_ROOT/code-$STAMP.tar.gz"
 # Keep database credentials and uploaded/customer data outside the release package.
 if command -v mysqldump >/dev/null; then
-  DBJSON="$(php -r 'require $argv[1]."/vendor/autoload.php";$e=Dotenv\Dotenv::createImmutable($argv[1])->safeLoad();echo json_encode([$e["DB_DATABASE"]??"", $e["DB_USERNAME"]??"", $e["DB_PASSWORD"]??""]);' "$APP_DIR/backend")"
+  DBJSON="$(php -r 'require $argv[1]."/vendor/autoload.php";$e=Dotenv\Dotenv::createImmutable($argv[1])->safeLoad();echo json_encode([$e["DB_DATABASE"]??"", $e["DB_USERNAME"]??"", $e["DB_PASSWORD"]??"", $e["DB_HOST"]??"127.0.0.1", $e["DB_PORT"]??"3306"]);' "$APP_DIR/backend")"
   DB_NAME="$(php -r '$x=json_decode($argv[1],true);echo $x[0]??"";' "$DBJSON")"
   DB_USER="$(php -r '$x=json_decode($argv[1],true);echo $x[1]??"";' "$DBJSON")"
   DB_PASS="$(php -r '$x=json_decode($argv[1],true);echo $x[2]??"";' "$DBJSON")"
@@ -54,7 +55,12 @@ write_status "$(php -r 'echo json_encode(["state"=>"installing","current_version
 rsync -a "$TMP/extract/" "$APP_DIR/" --exclude='.env' --exclude='storage/' --exclude='.git/' --exclude='node_modules/' || fail "Could not copy verified update files."
 chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap/cache"
 cd "$APP_DIR/backend"
-if ! sudo -u "$WEB_USER" php artisan migrate --force; then\n  tar -xzf "$BACKUP_ROOT/code-$STAMP.tar.gz" -C "$APP_DIR" || true\n  chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap/cache" || true\n  sudo -u "$WEB_USER" php artisan optimize:clear || true\n  fail "Database migrations failed. Previous code restored; database backup retained at $BACKUP_ROOT/db-$STAMP.sql.gz."\nfi
+if ! sudo -u "$WEB_USER" php artisan migrate --force; then
+  tar -xzf "$BACKUP_ROOT/code-$STAMP.tar.gz" -C "$APP_DIR" || true
+  chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap/cache" || true
+  sudo -u "$WEB_USER" php artisan optimize:clear || true
+  fail "Database migrations failed. Previous code restored; database backup retained at $BACKUP_ROOT/db-$STAMP.sql.gz."
+fi
 sudo -u "$WEB_USER" php artisan optimize:clear
 sudo -u "$WEB_USER" php artisan config:cache
 sudo -u "$WEB_USER" php artisan route:cache
