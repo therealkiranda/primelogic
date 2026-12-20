@@ -1,0 +1,81 @@
+name: Build and sign Prime Logic release
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate release tag
+        id: version
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "Invalid release tag"; exit 1; }
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$(cat VERSION)" != "$VERSION" ]]; then
+            echo "VERSION file does not match tag $GITHUB_REF_NAME"; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm install --no-audit --no-fund
+          npm run typecheck
+          npm run build
+      - name: Package production frontend
+        run: |
+          mkdir -p backend/public/spa backend/public/assets
+          cp frontend/dist/index.html backend/public/spa/index.html
+          rsync -a --delete frontend/dist/assets/ backend/public/assets/
+          rsync -a frontend/dist/ backend/public/ --exclude=index.html --exclude=assets/
+      - name: Install production PHP dependencies
+        working-directory: backend
+        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+      - name: Create update archive
+        run: |
+          sudo apt-get update && sudo apt-get install -y zip
+          zip -qr primelogic-update.zip VERSION install.sh update.sh backend frontend scripts HOSTPANEL-INSTALL.md             -x "*/.env" "*/.env.*" "*/storage/*" "*/node_modules/*" "*/.git/*" "*/.phpunit.cache/*" "frontend/dist/*"
+          sha256sum primelogic-update.zip
+      - name: Sign manifest with Ed25519
+        env:
+          SIGNING_KEY: ${{ secrets.PRIMELOGIC_UPDATE_SIGNING_KEY }}
+        run: |
+          test -n "$SIGNING_KEY" || { echo "PRIMELOGIC_UPDATE_SIGNING_KEY secret is missing"; exit 1; }
+          printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/primelogic-signing-key.pem"
+          chmod 600 "$RUNNER_TEMP/primelogic-signing-key.pem"
+          HASH="$(sha256sum primelogic-update.zip | awk '{print $1}')"
+          VERSION="${GITHUB_REF_NAME#v}"
+          node - "$VERSION" "$HASH" <<'NODE'
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const [version, sha256] = process.argv.slice(2);
+          const manifest = { schema: 1, product: 'primelogic', version, tag: 'v' + version, package: 'primelogic-update.zip', sha256, algorithm: 'Ed25519' };
+          const raw = JSON.stringify(manifest, null, 2) + '\n';
+          fs.writeFileSync('manifest.json', raw);
+          const key = fs.readFileSync(process.env.RUNNER_TEMP + '/primelogic-signing-key.pem');
+          const signature = crypto.sign(null, Buffer.from(raw), key);
+          fs.writeFileSync('manifest.sig', signature.toString('base64') + '\n');
+          NODE
+          rm -f "$RUNNER_TEMP/primelogic-signing-key.pem"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" primelogic-update.zip manifest.json manifest.sig             --title "Prime Logic $GITHUB_REF_NAME"             --notes "Signed Prime Logic platform release. Update packages are verified with Ed25519 and SHA-256 before installation."
