@@ -46,13 +46,15 @@ if command -v mysqldump >/dev/null; then
   DB_NAME="$(php -r '$x=json_decode($argv[1],true);echo $x[0]??"";' "$DBJSON")"
   DB_USER="$(php -r '$x=json_decode($argv[1],true);echo $x[1]??"";' "$DBJSON")"
   DB_PASS="$(php -r '$x=json_decode($argv[1],true);echo $x[2]??"";' "$DBJSON")"
-  if [[ -n "$DB_NAME" && -n "$DB_USER" ]]; then MYSQL_PWD="$DB_PASS" mysqldump --single-transaction --routines --triggers -u "$DB_USER" "$DB_NAME" | gzip > "$BACKUP_ROOT/db-$STAMP.sql.gz" || fail "Database backup failed."; chmod 600 "$BACKUP_ROOT/db-$STAMP.sql.gz"; fi
+  DB_HOST="$(php -r '$x=json_decode($argv[1],true);echo $x[3]??"127.0.0.1";' "$DBJSON")"
+  DB_PORT="$(php -r '$x=json_decode($argv[1],true);echo $x[4]??"3306";' "$DBJSON")"
+  if [[ -n "$DB_NAME" && -n "$DB_USER" ]]; then MYSQL_PWD="$DB_PASS" mysqldump --single-transaction --routines --triggers -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME" | gzip > "$BACKUP_ROOT/db-$STAMP.sql.gz" || fail "Database backup failed."; chmod 600 "$BACKUP_ROOT/db-$STAMP.sql.gz"; fi
 fi
 write_status "$(php -r 'echo json_encode(["state"=>"installing","current_version"=>$argv[1],"target_version"=>$argv[2],"started_at"=>date(DATE_ATOM)]);' "$CURRENT" "$VERSION")"
 rsync -a "$TMP/extract/" "$APP_DIR/" --exclude='.env' --exclude='storage/' --exclude='.git/' --exclude='node_modules/' || fail "Could not copy verified update files."
 chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap/cache"
 cd "$APP_DIR/backend"
-sudo -u "$WEB_USER" php artisan migrate --force || fail "Database migrations failed. Code backup retained at $BACKUP_ROOT/code-$STAMP.tar.gz; inspect DB backup before rollback."
+if ! sudo -u "$WEB_USER" php artisan migrate --force; then\n  tar -xzf "$BACKUP_ROOT/code-$STAMP.tar.gz" -C "$APP_DIR" || true\n  chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/storage" "$APP_DIR/backend/bootstrap/cache" || true\n  sudo -u "$WEB_USER" php artisan optimize:clear || true\n  fail "Database migrations failed. Previous code restored; database backup retained at $BACKUP_ROOT/db-$STAMP.sql.gz."\nfi
 sudo -u "$WEB_USER" php artisan optimize:clear
 sudo -u "$WEB_USER" php artisan config:cache
 sudo -u "$WEB_USER" php artisan route:cache
