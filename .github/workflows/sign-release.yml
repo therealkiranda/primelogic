@@ -45,8 +45,10 @@ jobs:
           rsync -a --delete frontend/dist/assets/ backend/public/assets/
           rsync -a frontend/dist/ backend/public/ --exclude=index.html --exclude=assets/
       - name: Install production PHP dependencies
-        working-directory: backend
-        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+        run: |
+          mkdir -p backend/bootstrap/cache backend/storage/framework/cache/data backend/storage/framework/sessions backend/storage/framework/views backend/storage/logs
+          cd backend
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
       - name: Create update archive
         run: |
           sudo apt-get update && sudo apt-get install -y zip
