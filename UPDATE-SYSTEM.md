@@ -13,7 +13,7 @@
 
 Admin → Settings → System Updates calls authenticated Laravel endpoints. The backend downloads the latest GitHub release metadata, verifies the Ed25519 signature with the embedded public key, validates the manifest schema and tag, and displays the signed package checksum. The install endpoint is restricted to `super_admin`.
 
-After a successful update, the running helper refreshes its installed root-owned copy from the newly verified release so later updates use the latest updater code. The web request does not run arbitrary shell commands. It can invoke only the fixed root-owned helper `/usr/local/sbin/primelogic-update` through a single-command sudoers rule. The helper independently repeats signature verification, validates the package SHA-256, takes code and MySQL backups, enables Laravel maintenance mode, applies the verified archive, runs migrations and clears Laravel caches. It preserves `backend/.env`, `backend/storage`, uploads and customer data. If applying code or migrations fails, the previous code is restored; the database backup is retained for manual recovery if a migration changed data.
+The web request does not run arbitrary shell commands. It can invoke only the fixed root-owned helper `/usr/local/sbin/primelogic-update` through a single-command sudoers rule. The helper independently repeats signature verification, validates the package SHA-256, takes code and MySQL backups, enables Laravel maintenance mode, applies the verified archive, runs migrations and clears Laravel caches. It preserves `backend/.env`, `backend/storage`, uploads and customer data. If applying code or migrations fails, the previous code is restored; the database backup is retained for manual recovery if a migration changed data.
 
 ## Install the helper on an existing HostPanel site
 
@@ -33,4 +33,4 @@ The standalone `install.sh` installs the helper automatically for its `www-data`
 
 ## Version policy
 
-This source package targets `1.0.1`. Push the `v1.0.1` tag only after the GitHub Actions release workflow passes and the release assets are published.
+The current version remains `1.0.0`. Do not bump `VERSION` or push a release tag until frontend/backend CI and deployment acceptance checks pass.

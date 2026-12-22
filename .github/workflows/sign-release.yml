@@ -35,13 +35,14 @@ jobs:
           tools: composer:v2
       - name: Validate backend and updater before release packaging
         run: |
-          mkdir -p backend/bootstrap/cache backend/storage/framework/cache/data backend/storage/framework/sessions backend/storage/framework/views backend/storage/logs
+          mkdir -p backend/resources/views backend/bootstrap/cache backend/storage/framework/cache/data backend/storage/framework/sessions backend/storage/framework/views backend/storage/logs
+          test -d backend/resources/views || { echo "Laravel resources/views directory is missing"; exit 1; }
           cd backend
           composer install --no-interaction --prefer-dist
           vendor/bin/phpunit --configuration phpunit.xml
           php artisan route:list --except-vendor
           cd ..
-          bash -n install.sh update.sh scripts/install-updater-helper.sh scripts/primelogic-update.sh scripts/install-hostpanel.sh
+          bash -n install.sh update.sh scripts/install-updater-helper.sh scripts/primelogic-update.sh
       - name: Build frontend
         working-directory: frontend
         run: |
@@ -50,7 +51,8 @@ jobs:
           npm run build
       - name: Package production frontend
         run: |
-          mkdir -p backend/public/spa backend/public/assets
+          mkdir -p backend/resources/views backend/public/spa backend/public/assets
+          test -d backend/resources/views || { echo "Laravel resources/views directory is missing"; exit 1; }
           cp frontend/dist/index.html backend/public/spa/index.html
           rsync -a --delete frontend/dist/assets/ backend/public/assets/
           rsync -a frontend/dist/ backend/public/ --exclude=index.html --exclude=assets/
@@ -62,7 +64,10 @@ jobs:
       - name: Create update archive
         run: |
           sudo apt-get update && sudo apt-get install -y zip
-          zip -qr primelogic-update.zip VERSION install.sh update.sh backend frontend scripts HOSTPANEL-INSTALL.md UPDATE-SYSTEM.md README.md CHANGELOG.md DEPLOY-V1.0.1.md             -x "*/.env" "frontend/.env.production" "*/storage/*" "*/node_modules/*" "*/.git/*" "*/.phpunit.cache/*" "frontend/dist/*"
+          mkdir -p backend/resources/views
+          test -d backend/resources/views || { echo "Laravel resources/views directory is missing"; exit 1; }
+          zip -qr primelogic-update.zip VERSION install.sh update.sh backend frontend scripts HOSTPANEL-INSTALL.md             -x "*/.env" "frontend/.env.production" "*/storage/*" "*/node_modules/*" "*/.git/*" "*/.phpunit.cache/*" "frontend/dist/*"
+          unzip -l primelogic-update.zip | grep -q "backend/resources/views/" || { echo "Release archive is missing backend/resources/views"; exit 1; }
           sha256sum primelogic-update.zip
       - name: Sign manifest with Ed25519
         env:

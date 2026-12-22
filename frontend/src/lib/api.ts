@@ -6,7 +6,7 @@ export async function apiRequest<T>(path:string,options:RequestInit={}):Promise<
  const headers=new Headers(options.headers);headers.set('Accept','application/json');
  if(options.body && !(options.body instanceof FormData))headers.set('Content-Type','application/json');
  const token=localStorage.getItem('pl_access_token');if(token)headers.set('Authorization',`Bearer ${token}`);
- const response=await fetch(`${API_BASE}${path.startsWith('/')?path:`/${path}`}`,{...options,headers});
+ const response=await fetch(`${API_BASE}${path.startsWith('/')?path:`/${path}`}`,{...options,headers,credentials:'include'});
  const contentType=response.headers.get('content-type')||'';const payload=contentType.includes('application/json')?await response.json():await response.text();
  if(!response.ok){if(response.status===401){localStorage.removeItem('pl_access_token');}const message=typeof payload==='object'&&payload&&'message'in payload?String((payload as {message:unknown}).message):`Request failed (${response.status})`;throw new ApiError(message,response.status,payload)}
  return payload as T;

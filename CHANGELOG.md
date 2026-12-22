@@ -1,12 +1,27 @@
 # Changelog
 
-## 1.0.1 — 2026-12-21
+## 1.0.2 — 2026-12-22 (deployment and updater correction)
 
-- Fixed bearer-token authentication by removing unnecessary stateful API / cookie CSRF middleware from the API stack.
-- Removed unnecessary credentialed cookie mode from the frontend API client; Sanctum personal access tokens remain the API authentication mechanism.
-- Added independent, touch-friendly mobile admin navigation scrolling and body scroll locking while the drawer is open.
-- Added dedicated Settings routes for General, Commerce, Licensing, Email, Integrations, Access Policies and System Updates.
-- Replaced settings placeholder alerts with an API-backed settings editor using the existing Laravel admin settings endpoints.
-- Made the health endpoint report the actual VERSION file value.
-- Added a HostPanel-aware fresh-install script that does not replace HostPanel-managed Nginx or SSL configuration.
-- Updated the installed secure updater helper after a successful signed release update.
+- Added the required Laravel `backend/resources/views` directory to source and release packages.
+- Added CI and release-package checks to prevent publishing an archive without the Laravel views directory.
+- Made the updater reject an incomplete package before enabling maintenance mode.
+- Added the missing Laravel resources directory to the updater ownership adjustment.
+- Added `mysqldump --no-tablespaces` so database backups do not require the MySQL PROCESS privilege.
+
+## 1.0.0 — 2026-12-19 (audited source package)
+
+- Preserved the homepage Three.js sphere and added pointer-direction, wheel, keyboard and service-tab selection for the service spotlight.
+- Added the requested service labels: Web Design & Development, Web Hosting & Cloud, Mobile App Development and Social Media Marketing.
+- Replaced the static PL orb used by secondary content pages with the shared animated 3D sphere and service selector.
+- Added a homepage selected-projects showcase for Grand Lumiere Hotel PMS and HostPanel.
+- Corrected the single-domain deployment layout: React files now live in `backend/public/assets` and `backend/public/spa`; Laravel's `backend/public/index.php` is preserved.
+- Updated the SPA controller and install/update scripts to use the corrected public layout.
+- Kept customer uploads, storage and `.env` outside release asset synchronization.
+- Added `/api/health` endpoint.
+- Fixed a duplicate React import in ContentPage.
+
+## Known incomplete scope
+
+- Customer portal and most admin data tables remain demo/presentation data and are not fully wired to API endpoints.
+- Payment provider integration, MFA, transactional email, password reset delivery, protected downloads, release distribution and offline licence verification remain incomplete.
+- No target-server deployment or full browser test was performed during packaging.

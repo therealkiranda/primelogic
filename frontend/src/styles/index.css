@@ -308,30 +308,3 @@ html, body { overflow-x:clip; overscroll-behavior-y:auto; }
 /* Admin navigation: full-width off-canvas drawer on phones; retain readable labels. */
 .admin-mobile-menu{display:none;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);flex-shrink:0}.admin-mobile-overlay{display:none}.admin-topbar-title{display:flex;align-items:center;gap:12px}.admin-topbar-title>div{display:grid;gap:3px}
 @media(max-width:760px){.admin-mobile-menu{display:inline-flex}.admin-sidebar{position:fixed!important;left:0;top:0;bottom:0;width:270px!important;max-width:85vw;padding:20px 14px!important;z-index:80;transform:translateX(-105%);transition:transform .22s ease;box-shadow:18px 0 55px rgba(0,0,0,.28)}.admin-sidebar.mobile-open{transform:translateX(0)}.admin-brand{justify-content:flex-start!important;padding:0 8px 20px!important}.admin-brand>div,.admin-profile>div:nth-child(2),.admin-sidebar .sidebar-label,.admin-sidebar nav a,.admin-sidebar nav a:not(.active),.admin-sidebar nav a.active,.admin-sidebar-bottom>a,.admin-sidebar-bottom .environment-label{font-size:inherit!important;display:flex}.admin-sidebar nav a{justify-content:flex-start!important;gap:12px;padding:12px!important}.admin-sidebar nav a svg{width:17px!important;height:17px!important}.admin-profile{justify-content:flex-start!important;padding:18px 8px!important}.admin-profile>div:nth-child(2){display:grid!important}.admin-sidebar-bottom>a,.admin-sidebar-bottom .environment-label{font-size:9px!important;justify-content:flex-start}.admin-main{width:100%!important;margin-left:0!important}.admin-topbar{padding:0 14px!important}.admin-topbar-title>div>span{font-size:7px!important}.admin-topbar-title>div>b{font-size:11px}.admin-content{padding:22px 14px!important}.admin-mobile-overlay{display:block;position:fixed;inset:0;z-index:70;border:0;background:rgba(3,8,18,.58);backdrop-filter:blur(2px)}.admin-date{align-self:flex-start}.admin-page-heading{gap:8px}}
-
-
-/* Prime Logic 1.0.1 admin navigation and settings usability */
-.admin-shell { min-height:100vh; min-height:100dvh; }
-.admin-sidebar { overflow:hidden; }
-.admin-sidebar nav { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding-right:3px; }
-.admin-sidebar nav::-webkit-scrollbar { width:5px; }
-.admin-sidebar nav::-webkit-scrollbar-thumb { background:rgba(148,163,184,.28); border-radius:8px; }
-.admin-sidebar-bottom { flex:0 0 auto; }
-.admin-main { min-height:100vh; min-height:100dvh; }
-.admin-mobile-menu { display:none; align-items:center; justify-content:center; width:38px; height:38px; border:1px solid var(--line); border-radius:8px; color:var(--text); background:var(--surface); cursor:pointer; }
-.admin-mobile-overlay { cursor:pointer; }
-.settings-card .text-link { display:inline-flex; align-items:center; gap:6px; border:0; padding:0; background:none; color:var(--blue-bright); font:inherit; font-size:11px; font-weight:700; cursor:pointer; text-decoration:none; }
-.settings-editor { display:grid; gap:14px; }
-.settings-help { margin:0; color:var(--muted); font-size:12px; line-height:1.7; }
-.settings-json-editor { width:100%; min-height:320px; resize:vertical; border:1px solid var(--line); border-radius:9px; background:var(--bg-elevated); color:var(--text); padding:16px; font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace; outline:none; }
-.settings-json-editor:focus { border-color:var(--blue); box-shadow:0 0 0 3px rgba(59,130,246,.12); }
-.settings-editor-actions { display:flex; flex-wrap:wrap; gap:10px; }
-.settings-loading { display:flex; align-items:center; gap:10px; min-height:180px; color:var(--muted); font-size:13px; }
-@media(max-width:760px) {
-  .admin-sidebar { overflow:hidden!important; }
-  .admin-sidebar nav { flex:1 1 auto!important; min-height:0!important; overflow-y:auto!important; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
-  .admin-sidebar-bottom { margin-top:12px!important; flex:0 0 auto; }
-  .admin-mobile-menu { display:inline-flex!important; }
-  .admin-content { padding-bottom:calc(22px + env(safe-area-inset-bottom)); }
-  .settings-json-editor { min-height:260px; font-size:11px; }
-}

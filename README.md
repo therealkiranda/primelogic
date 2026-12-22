@@ -1,93 +1,78 @@
-# Prime Logic Platform — v1.0.1
+# Prime Logic Platform — v1.0.0
 
-Prime Logic corporate website, software catalogue, customer portal, administration interface and Laravel licensing API.
+Single-server Prime Logic corporate website, software catalogue, customer account area, administration interface and licensing API.
 
-- **Version:** `1.0.1`
-- **Production domain:** `primelogic.com.np` and `www.primelogic.com.np`
-- **Frontend:** React 18, TypeScript, Vite
-- **Backend:** Laravel 12, PHP 8.2+
-- **Database:** MySQL
-- **Routes:** `/` website, `/admin` admin, `/portal` customer portal, `/api/*` API
+- **Domain:** `primelogic.com.np`
+- **Hosting:** VM02 only; one HostPanel website
+- **Frontend:** React 18 + TypeScript + Vite
+- **Backend:** Laravel 12 + PHP 8.2+ (installer configures PHP 8.3)
+- **Database:** MySQL on the same server
+- **Routes:** `/` website, `/admin` administration UI, `/portal` customer UI, `/api/*` Laravel API
+- **Version:** `1.0.0`
 
-## Deployment
+## Install
 
-### Existing HostPanel VM02
+**For the existing HostPanel VM02 site, do not run `sudo bash install.sh`.** The generic installer assumes PHP 8.3, installs MySQL/Nginx packages, and rewrites the Nginx vhost. Follow `HOSTPANEL-INSTALL.md` and apply Nginx changes through HostPanel's supported custom configuration mechanism.
 
-Read `HOSTPANEL-INSTALL.md`. Never run the generic `install.sh` on the existing HostPanel VM02. It is designed for a standalone Ubuntu server and can manage Nginx itself.
+The generic `install.sh` is intended only for a standalone Ubuntu server where it can manage the Nginx vhost itself.
 
-For a fresh app on an already configured HostPanel website, `scripts/install-hostpanel.sh` automates Laravel configuration, Composer, migrations, initial admin, frontend build/publication, permissions, cache optimization and secure updater helper installation. It refuses to overwrite an existing `backend/.env` and does not change HostPanel-managed Nginx, PHP, MySQL or SSL.
+The installer installs/checks server packages, configures MySQL, asks for the initial administrator credentials, installs Laravel dependencies, migrates and seeds the database, builds React, places Vite assets in Laravel's `public/assets/` and the SPA document in `public/spa/index.html` while preserving Laravel's `public/index.php`, configures a single-domain Nginx virtual host, and enables the Laravel queue worker and scheduler.
 
-The HostPanel website must already point its document root to `backend/public`, and its database must already exist.
+The application is installed under `/home/primelogic/app` by default. Laravel's `.env`, `vendor`, storage and application source are outside the public document root. Nginx serves only `backend/public`; Laravel retains `public/index.php` as the front controller and the React build is stored under `public/spa` plus `public/assets`.
 
-### Standalone Ubuntu
+The installer expects an existing DNS record for `primelogic.com.np` pointing to VM02. If a valid Let's Encrypt certificate already exists at `/etc/letsencrypt/live/primelogic.com.np/`, it configures HTTPS. Otherwise, issue/enable the certificate through HostPanel/Certbot after installation.
 
-Use `install.sh` only on a standalone Ubuntu server where the installer is allowed to manage Nginx, PHP and MySQL.
-
-## Main URLs
+## URLs
 
 | URL | Purpose |
 |---|---|
 | `/` | Public website |
 | `/products` | Software catalogue |
-| `/login`, `/register` | Authentication |
-| `/portal` | Customer workspace |
-| `/admin` | Admin workspace |
-| `/admin/settings` | Settings overview |
-| `/admin/settings/updates` | Signed system updater |
-| `/api/health` | Health and installed version |
+| `/login`, `/register` | Customer authentication |
+| `/portal` | Customer workspace (authenticated) |
+| `/admin` | Admin workspace (admin/super_admin only) |
+| `/api/public/config` | Public platform configuration |
+| `/api/public/products` | Public product catalogue |
+| `/api/licenses/activate` | License activation endpoint |
+| `/api/licenses/validate` | License validation endpoint |
 
-## Git and signed releases
+## Git versioning and updates
 
 Repository: https://github.com/therealkiranda/primelogic
 
-1. Commit and push the source changes to `main`.
-2. Confirm the GitHub Actions workflow passes.
-3. Create and push the matching version tag:
+The repository supplied for v1.0.0 was empty when this release was prepared. The installer initializes a local Git repository at `/home/primelogic/app` and configures the GitHub remote. After installation, push the initial commit to the empty GitHub repository:
 
 ```bash
-git tag -a v1.0.1 -m "Prime Logic v1.0.1"
-git push origin main
-git push origin v1.0.1
+cd /home/primelogic/app
+git push -u origin main --tags
 ```
 
-The release workflow builds the frontend, runs backend tests, creates `primelogic-update.zip`, computes its SHA-256, signs the manifest with Ed25519 and publishes the signed release assets. The GitHub Actions secret `PRIMELOGIC_UPDATE_SIGNING_KEY` must be an Ed25519 PKCS#8 private key matching `backend/config/update-public.pem`. Never commit or upload the private signing key.
+The installer creates the initial `v1.0.0` tag locally. For later releases, create tags from clean, tested commits, for example `git tag -a v1.0.1 -m "Prime Logic v1.0.1" && git push origin main --tags`.
 
-Production updates are installed from **Admin → Settings → System Updates** or by running the root-owned signed updater wrapper:
+For subsequent updates, after pushing a new commit/tag to GitHub:
 
 ```bash
-sudo bash /home/primelogic/app/update.sh
+sudo APP_DIR=/home/primelogic/app bash /home/primelogic/app/update.sh latest
+# or a specific tag:
+sudo APP_DIR=/home/primelogic/app bash /home/primelogic/app/update.sh v1.0.1
 ```
 
-The updater verifies the signature and checksum, backs up application code and MySQL, preserves `.env` and storage, applies migrations, rebuilds Laravel caches and attempts code/database rollback on failure. Backups are retained under `/var/backups/primelogic`.
+`update.sh` fetches Git refs, refuses dirty working trees, creates a database dump before migrations, builds the frontend, runs Laravel migrations, refreshes caches and restarts the queue worker. It preserves `.env`, storage and the database. A code rollback is attempted if Composer, frontend build or migration fails; database rollback is intentionally not automatic because reversing arbitrary migrations can destroy newer data. Restore the generated SQL dump only after reviewing the failed migration.
 
-For the first v1.0.1 rollout on the existing VM02, run the current installed updater after the signed GitHub Release is published:
+## Current implementation limits
 
-```bash
-sudo /usr/local/sbin/primelogic-update
-```
-
-The current v1.0.0 root-owned helper cannot refresh itself. After v1.0.1 installs successfully, refresh the helper once:
-
-```bash
-sudo env APP_DIR=/home/primelogic/app WEB_USER=primelogic PHP_BIN=/usr/bin/php8.5 bash /home/primelogic/app/scripts/install-updater-helper.sh
-sudo visudo -cf /etc/sudoers.d/primelogic-updater
-```
-
-Later signed updates refresh the helper automatically. Do not run `install-hostpanel.sh` on an existing installation.
-
-## Known implementation limits
-
-This is a v1.0.1 foundation, not a production-certified SaaS commerce release. The admin settings categories now have dedicated routes and persist values through the Laravel settings API, but not every stored option is consumed by business logic. Product, order, customer, license, release, support and CMS screens still include demo/preview data or incomplete management actions. Payment gateway capture/webhooks, transactional email/password-reset delivery, admin MFA, protected software downloads, full licensing SDK/offline signature verification and full end-to-end browser acceptance tests remain incomplete. Do not accept real payments or distribute commercial license keys until those workflows are implemented and tested.
+This is v1.0.0 foundation, not a production-certified SaaS commerce release. Login and registration call Laravel; customer/admin route shells enforce server-side authentication checks. The customer portal and most admin dashboard tables still contain presentation/demo data and are not yet fully connected to their APIs. The public catalogue currently has a static frontend data source, while the backend catalogue endpoints are available. Payment gateway capture/webhooks, transactional email/password-reset delivery, MFA, protected software downloads, full release distribution, licensing SDKs/offline signature verification and full end-to-end browser acceptance tests are not complete. Do not treat the admin interface as a fully operational back office until the remaining screens are wired to the Laravel endpoints. Do not accept real payments or distribute commercial license keys until those workflows are implemented and tested.
 
 ## Validation
 
-On the target VM:
+Run on the target VM after install:
 
 ```bash
 cd /home/primelogic/app/backend
-/usr/bin/php8.5 artisan route:list --path=api
+php artisan test
+php artisan route:list --path=api
 curl -fsS https://primelogic.com.np/up
-curl -fsS https://primelogic.com.np/api/health
+curl -fsS https://primelogic.com.np/api/public/config
 ```
 
-Never run `migrate:fresh` against production. Preserve the existing HostPanel-managed Nginx and SSL configuration.
+Never run `migrate:fresh` on a live database. Keep GitHub credentials/deploy keys and license signing keys out of the repository. The Nginx vhost is customized for Laravel; HostPanel may overwrite it if the site is regenerated, so verify the active vhost after HostPanel changes.

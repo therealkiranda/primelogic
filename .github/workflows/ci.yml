@@ -45,7 +45,7 @@ jobs:
           tools: composer:v2
       - name: PHP dependencies and syntax
         run: |
-          mkdir -p backend/bootstrap/cache backend/storage/framework/cache/data backend/storage/framework/sessions backend/storage/framework/views backend/storage/logs
+          mkdir -p backend/resources/views backend/bootstrap/cache backend/storage/framework/cache/data backend/storage/framework/sessions backend/storage/framework/views backend/storage/logs
           composer validate --no-check-publish --working-dir=backend
           composer install --no-interaction --prefer-dist --working-dir=backend
           find backend -path backend/vendor -prune -o -name '*.php' -type f -print0 | xargs -0 -n1 php -l
@@ -60,7 +60,8 @@ jobs:
           cd backend
           composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
           cd ..
-          mkdir -p backend/public/spa backend/public/assets /tmp/primelogic-package/primelogic
+          mkdir -p backend/resources/views backend/public/spa backend/public/assets /tmp/primelogic-package/primelogic
+          test -d backend/resources/views || { echo "Laravel resources/views directory is missing"; exit 1; }
           cp frontend/dist/index.html backend/public/spa/index.html
           rsync -a --delete frontend/dist/assets/ backend/public/assets/
           rsync -a frontend/dist/ backend/public/ --exclude=index.html --exclude=assets/
@@ -68,6 +69,7 @@ jobs:
           cd /tmp/primelogic-package
           zip -qr "$GITHUB_WORKSPACE/primelogic-v1.0.0-final.zip" primelogic
           unzip -t "$GITHUB_WORKSPACE/primelogic-v1.0.0-final.zip"
+          unzip -l "$GITHUB_WORKSPACE/primelogic-v1.0.0-final.zip" | grep -q "backend/resources/views/" || { echo "Production archive is missing backend/resources/views"; exit 1; }
       - name: Upload final production ZIP
         uses: actions/upload-artifact@v4
         with:
