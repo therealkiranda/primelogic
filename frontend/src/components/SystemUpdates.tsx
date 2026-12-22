@@ -71,7 +71,7 @@ export function SystemUpdates() {
       </button>
     </div>
     <div className="system-update-version-grid">
-      <div className="admin-panel system-version-card"><small>INSTALLED VERSION</small><strong>v{system?.installed_version || check?.installed_version || '1.0.0'}</strong><span>Current server installation</span></div>
+      <div className="admin-panel system-version-card"><small>INSTALLED VERSION</small><strong>v{system?.installed_version || check?.installed_version || '1.0.1'}</strong><span>Current server installation</span></div>
       <div className="admin-panel system-version-card"><small>LATEST RELEASE</small><strong>{check?.latest_version ? 'v' + check.latest_version : check ? 'Not published' : 'Not checked'}</strong><span>{check?.release?.published_at ? 'Published ' + prettyDate(check.release.published_at) : 'GitHub release channel'}</span></div>
       <div className="admin-panel system-version-card"><small>PACKAGE SECURITY</small><strong className="system-security-value">{check?.release?.verified ? 'Verified' : check ? 'Awaiting release' : 'Not verified'}</strong><span>{check?.release?.verified ? 'Ed25519 signature + SHA-256' : check ? 'Waiting for the first signed release' : 'A release must pass verification'}</span></div>
     </div>

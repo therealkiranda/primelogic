@@ -12,13 +12,13 @@ class SystemUpdateController extends Controller
     public function status(): JsonResponse
     {
         $versionFile = base_path('../VERSION');
-        $installed = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '1.0.0';
+        $installed = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '1.0.1';
         $statusFile = config('updates.status_file');
         $status = is_file($statusFile) ? json_decode((string) file_get_contents($statusFile), true) : null;
         $historyFile = config('updates.history_file');
         $history = is_file($historyFile) ? json_decode((string) file_get_contents($historyFile), true) : [];
         return response()->json([
-            'installed_version' => $installed ?: '1.0.0',
+            'installed_version' => $installed ?: '1.0.1',
             'status' => is_array($status) ? $status : ['state' => 'idle'],
             'history' => is_array($history) ? array_slice($history, 0, 10) : [],
             'runner_configured' => is_executable(config('updates.helper')),
@@ -30,11 +30,11 @@ class SystemUpdateController extends Controller
         try {
             $release = $this->latestVerifiedRelease();
             $versionFile = base_path('../VERSION');
-            $installed = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '1.0.0';
+            $installed = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '1.0.1';
             return response()->json([
-                'installed_version' => $installed ?: '1.0.0',
+                'installed_version' => $installed ?: '1.0.1',
                 'latest_version' => $release['manifest']['version'],
-                'update_available' => version_compare($release['manifest']['version'], $installed ?: '1.0.0', '>'),
+                'update_available' => version_compare($release['manifest']['version'], $installed ?: '1.0.1', '>'),
                 'release' => [
                     'tag' => $release['manifest']['tag'],
                     'name' => $release['release']['name'] ?? $release['manifest']['tag'],
@@ -48,9 +48,9 @@ class SystemUpdateController extends Controller
         } catch (\Throwable $e) {
             if (str_contains($e->getMessage(), 'No signed GitHub release has been published yet')) {
                 $versionFile = base_path('../VERSION');
-                $installed = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '1.0.0';
+                $installed = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '1.0.1';
                 return response()->json([
-                    'installed_version' => $installed ?: '1.0.0',
+                    'installed_version' => $installed ?: '1.0.1',
                     'latest_version' => null,
                     'update_available' => false,
                     'release' => null,

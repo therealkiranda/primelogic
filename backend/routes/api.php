@@ -2,7 +2,11 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ApiController as API;
 use App\Http\Controllers\SystemUpdateController as SystemUpdates;
-Route::get('/health', fn () => response()->json(['status' => 'ok', 'application' => 'Prime Logic', 'version' => '1.0.0']));
+Route::get('/health', function () {
+    $versionFile = base_path('../VERSION');
+    $version = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : 'unknown';
+    return response()->json(['status' => 'ok', 'application' => 'Prime Logic', 'version' => $version]);
+});
 Route::prefix('public')->group(function(){Route::get('/config',[API::class,'publicConfig']);Route::get('/products',[API::class,'products']);Route::get('/products/{slug}',[API::class,'product']);Route::get('/pages/{slug}',[API::class,'publicPage']);});
 Route::post('/auth/register',[API::class,'register'])->middleware('throttle:5,1');
 Route::post('/auth/login',[API::class,'login'])->middleware('throttle:10,1');
