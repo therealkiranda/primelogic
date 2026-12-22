@@ -2,13 +2,13 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ApiController as API;
 use App\Http\Controllers\SystemUpdateController as SystemUpdates;
-Route::get('/health', fn () => response()->json(['status' => 'ok', 'application' => 'Prime Logic', 'version' => '1.0.0']));
+Route::get('/health', fn () => response()->json(['status' => 'ok', 'application' => 'Prime Logic', 'version' => trim((string) @file_get_contents(base_path('../VERSION'))) ?: 'unknown']));
 Route::prefix('public')->group(function(){Route::get('/config',[API::class,'publicConfig']);Route::get('/products',[API::class,'products']);Route::get('/products/{slug}',[API::class,'product']);Route::get('/pages/{slug}',[API::class,'publicPage']);});
-Route::post('/auth/register',[API::class,'register'])->middleware('throttle:5,1');
-Route::post('/auth/login',[API::class,'login'])->middleware('throttle:10,1');
-Route::post('/contact',[API::class,'contact'])->middleware('throttle:5,1');
-Route::post('/licenses/activate',[API::class,'activateLicense'])->middleware('throttle:20,1');
-Route::post('/licenses/validate',[API::class,'validateLicense'])->middleware('throttle:60,1');
+Route::post('/auth/register',[API::class,'register'])->middleware('throttle:5,1,register');
+Route::post('/auth/login',[API::class,'login'])->middleware('throttle:10,1,login');
+Route::post('/contact',[API::class,'contact'])->middleware('throttle:5,1,contact');
+Route::post('/licenses/activate',[API::class,'activateLicense'])->middleware('throttle:20,1,activate');
+Route::post('/licenses/validate',[API::class,'validateLicense'])->middleware('throttle:60,1,validate');
 Route::middleware('auth:sanctum')->group(function(){
  Route::post('/auth/logout',[API::class,'logout']);Route::get('/auth/me',[API::class,'me']);
  Route::put('/customer/profile',[API::class,'updateProfile']);
@@ -24,7 +24,7 @@ Route::middleware('auth:sanctum')->group(function(){
   Route::get('/settings',[API::class,'adminSettings']);Route::put('/settings',[API::class,'saveSettings']);
   Route::get('/audit-logs',[API::class,'auditLogs']);
   Route::get('/system-updates/status',[SystemUpdates::class,'status']);
-  Route::get('/system-updates/check',[SystemUpdates::class,'check'])->middleware('throttle:10,1');
-  Route::post('/system-updates/install',[SystemUpdates::class,'install'])->middleware('throttle:2,1');
+  Route::get('/system-updates/check',[SystemUpdates::class,'check'])->middleware('throttle:10,1,check');
+  Route::post('/system-updates/install',[SystemUpdates::class,'install'])->middleware('throttle:5,1,install');
  });
 });

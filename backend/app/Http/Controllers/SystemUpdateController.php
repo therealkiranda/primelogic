@@ -5,7 +5,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Symfony\Component\Process\Process;
 
 class SystemUpdateController extends Controller
 {
@@ -15,13 +14,19 @@ class SystemUpdateController extends Controller
         $installed = is_file($versionFile) ? trim((string) file_get_contents($versionFile)) : '1.0.0';
         $statusFile = config('updates.status_file');
         $status = is_file($statusFile) ? json_decode((string) file_get_contents($statusFile), true) : null;
+        $request = dirname($statusFile).'/request';
+        if (is_file($request) && time() - (int) filemtime($request) > 60) {
+            @unlink($request);
+            $status = ['state' => 'failed', 'message' => 'The update runner did not pick up the request. Check: systemctl status primelogic-update.path'];
+            file_put_contents($statusFile, json_encode($status));
+        }
         $historyFile = config('updates.history_file');
         $history = is_file($historyFile) ? json_decode((string) file_get_contents($historyFile), true) : [];
         return response()->json([
             'installed_version' => $installed ?: '1.0.0',
             'status' => is_array($status) ? $status : ['state' => 'idle'],
             'history' => is_array($history) ? array_slice($history, 0, 10) : [],
-            'runner_configured' => is_executable(config('updates.helper')),
+            'runner_configured' => $this->runnerReady(),
         ]);
     }
 
@@ -65,30 +70,30 @@ class SystemUpdateController extends Controller
     public function install(Request $request): JsonResponse
     {
         abort_unless($request->user()?->role === 'super_admin', 403, 'Only the super administrator can install platform updates.');
-        $helper = config('updates.helper');
-        if (!is_executable($helper)) {
-            return response()->json([
-                'message' => 'The secure update runner is not installed. Install scripts/install-updater-helper.sh as root first.',
-            ], 503);
+        if (!$this->runnerReady()) {
+            return response()->json(['message' => 'Update runner is not installed. Run scripts/install-updater-helper.sh as root.'], 503);
         }
-        try {
-            // Verify the narrowly scoped sudoers permission before returning an asynchronous start response.
-            $permission = new Process(['sudo', '-n', '-l', $helper]);
-            $permission->setTimeout(3);
-            $permission->run();
-            if (!$permission->isSuccessful()) {
-                return response()->json(['message' => 'The web server user is not authorized to run the secure updater. Reinstall the updater helper and sudoers rule.'], 503);
-            }
-            // Fixed executable and no user-controlled arguments: sudoers can safely allow only this command.
-            $process = Process::fromShellCommandline('nohup sudo -n '.escapeshellarg($helper).' >/dev/null 2>&1 </dev/null &');
-            $process->setTimeout(5);
-            $process->run();
-            if (!$process->isSuccessful()) throw new \RuntimeException('The updater helper could not be launched.');
-            return response()->json(['message' => 'Update process started. The server will verify the signed package before applying it.'], 202);
-        } catch (\Throwable $e) {
-            Log::error('Could not start Prime Logic updater: '.$e->getMessage());
-            return response()->json(['message' => 'Could not start the update runner. Check its sudoers permission and server logs.'], 503);
+        $dir = dirname(config('updates.status_file'));
+        $current = is_file(config('updates.status_file')) ? json_decode((string) file_get_contents(config('updates.status_file')), true) : [];
+        if (in_array($current['state'] ?? '', ['starting', 'downloading', 'installing'], true)
+            && time() - (int) filemtime(config('updates.status_file')) < 1800) {
+            return response()->json(['message' => 'An update is already running.'], 409);
         }
+        // A root-owned systemd path unit watches this file. PHP never runs sudo or a shell.
+        $handle = @fopen($dir.'/request', 'x');
+        if ($handle === false) {
+            Log::error('Update request file could not be created in '.$dir);
+            return response()->json(['message' => 'An update is already queued, or storage/app/updates is not writable.'], 409);
+        }
+        fclose($handle);
+        file_put_contents(config('updates.status_file'), json_encode(['state' => 'starting', 'message' => 'Waiting for the update runner.', 'started_at' => date(DATE_ATOM)]));
+        Log::info('Prime Logic update requested by user '.$request->user()->id);
+        return response()->json(['message' => 'Update queued. The server will verify the signed package before applying it.'], 202);
+    }
+
+    private function runnerReady(): bool
+    {
+        return is_file(dirname(config('updates.status_file')).'/runner.ready');
     }
 
     private function latestVerifiedRelease(): array

@@ -1,3 +1,10 @@
+## 1.0.3
+- Updater starts through a systemd path unit (no sudo from PHP).
+- Separate rate limits per endpoint.
+- Frontend API base defaults to /api.
+- Settings pages and System Updates routes connected.
+- Licence key hashes hidden from API responses.
+
 # Changelog
 
 ## 1.0.2 — 2026-12-22 (deployment and updater correction)

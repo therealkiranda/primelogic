@@ -20,7 +20,27 @@ PUBLIC_KEY='/etc/primelogic-updater/public.pem'
 CONF
 chmod 600 /etc/primelogic-updater/config
 install -o root -g root -m 0755 "$ROOT_DIR/scripts/primelogic-update.sh" /usr/local/sbin/primelogic-update
-printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/primelogic-update\n' "$WEB_USER" > /etc/sudoers.d/primelogic-updater
-chmod 440 /etc/sudoers.d/primelogic-updater
-visudo -cf /etc/sudoers.d/primelogic-updater
+REQ="$APP_DIR/backend/storage/app/updates"
+runuser -u "$WEB_USER" -- mkdir -p "$REQ"
+cat > /etc/systemd/system/primelogic-update.service <<UNIT
+[Unit]
+Description=Prime Logic signed updater
+[Service]
+Type=oneshot
+ExecStartPre=-/bin/rm -f $REQ/request
+ExecStart=/usr/local/sbin/primelogic-update
+TimeoutStartSec=30min
+UNIT
+cat > /etc/systemd/system/primelogic-update.path <<UNIT
+[Unit]
+Description=Watch for Prime Logic update requests
+[Path]
+PathExists=$REQ/request
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now primelogic-update.path
+rm -f /etc/sudoers.d/primelogic-updater
+runuser -u "$WEB_USER" -- touch "$REQ/runner.ready"
 echo "Secure updater installed. Web user: $WEB_USER; app: $APP_DIR"

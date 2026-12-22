@@ -1,5 +1,5 @@
 /** Central Laravel API client. Set VITE_API_BASE_URL to the backend base URL. */
-const API_BASE=(import.meta.env.VITE_API_BASE_URL||'').replace(/\/$/,'');
+const API_BASE=(import.meta.env.VITE_API_BASE_URL||'/api').replace(/\/$/,'');
 export class ApiError extends Error {status:number;payload:unknown;constructor(message:string,status:number,payload:unknown){super(message);this.name='ApiError';this.status=status;this.payload=payload}}
 export async function apiRequest<T>(path:string,options:RequestInit={}):Promise<T>{
  if(!API_BASE) throw new Error('Laravel API is not configured. Set VITE_API_BASE_URL in .env.');

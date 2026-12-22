@@ -67,13 +67,13 @@ jobs:
           rsync -a frontend/dist/ backend/public/ --exclude=index.html --exclude=assets/
           rsync -a ./ /tmp/primelogic-package/primelogic/ --exclude='.git/' --exclude='backend/.env' --exclude='backend/storage/logs/*' --exclude='backend/.phpunit.result.cache' --exclude='*.tsbuildinfo' --exclude='frontend/node_modules/' --exclude='frontend/.env.production' --exclude='AUDIT-REPORT.md' --exclude='VALIDATION.md'
           cd /tmp/primelogic-package
-          zip -qr "$GITHUB_WORKSPACE/primelogic-v1.0.0-final.zip" primelogic
-          unzip -t "$GITHUB_WORKSPACE/primelogic-v1.0.0-final.zip"
-          unzip -l "$GITHUB_WORKSPACE/primelogic-v1.0.0-final.zip" | grep -q "backend/resources/views/" || { echo "Production archive is missing backend/resources/views"; exit 1; }
+          zip -qr "$GITHUB_WORKSPACE/primelogic-final.zip" primelogic
+          unzip -t "$GITHUB_WORKSPACE/primelogic-final.zip"
+          unzip -l "$GITHUB_WORKSPACE/primelogic-final.zip" | grep -q "backend/resources/views/" || { echo "Production archive is missing backend/resources/views"; exit 1; }
       - name: Upload final production ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: primelogic-v1.0.0-final
-          path: primelogic-v1.0.0-final.zip
+          name: primelogic-final
+          path: primelogic-final.zip
           if-no-files-found: error
           retention-days: 14

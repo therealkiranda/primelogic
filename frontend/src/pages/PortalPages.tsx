@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { Outlet, NavLink, Link } from 'react-router-dom';
-import { Activity, ArrowDownToLine, ArrowRight, Bell, CircleHelp, Download, FileText, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Package, ShieldCheck, UserRound } from 'lucide-react';
+import { Activity, ArrowRight, Bell, CircleHelp, Download, FileText, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Package, ShieldCheck, UserRound } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { demoLicenses, demoOrders, demoUser, money } from '../lib/demo';
-const nav=[['Overview','/portal',LayoutDashboard],['Orders','/portal/orders',Package],['Downloads','/portal/downloads',ArrowDownToLine],['Licenses','/portal/licenses',KeyRound],['Invoices','/portal/invoices',FileText],['Support','/portal/support',LifeBuoy],['Profile','/portal/profile',UserRound]] as const;
+const nav=[['Overview','/portal',LayoutDashboard],['Orders','/portal/orders',Package],['Licenses','/portal/licenses',KeyRound],['Invoices','/portal/invoices',FileText],['Support','/portal/support',LifeBuoy],['Profile','/portal/profile',UserRound]] as const;
 export function PortalLayout(){
  const [authorized,setAuthorized]=useState(false); const [checking,setChecking]=useState(true); const navigate=useNavigate();
  useEffect(()=>{let active=true;api.get<{user:{role:string}}>('/auth/me').then(r=>{if(!active)return;if(r.user.role!=='customer'){navigate(r.user.role==='admin'||r.user.role==='super_admin'?'/admin':'/login',{replace:true});return;}setAuthorized(true)}).catch(()=>navigate('/login',{replace:true})).finally(()=>{if(active)setChecking(false)});return()=>{active=false}},[navigate]);
