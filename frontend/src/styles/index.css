@@ -311,3 +311,99 @@ html, body { overflow-x:clip; overscroll-behavior-y:auto; }
 
 .admin-sidebar{overflow-y:auto;overscroll-behavior:contain;max-height:100dvh}
 .admin-filter,.profile-form select,.profile-form textarea,.admin-table-wrap select{padding:8px;border:1px solid #8886;border-radius:8px;background:transparent;color:inherit;max-width:100%}.admin-table-wrap option,.profile-form option{color:#111}
+
+
+/* Settings forms: human-readable controls instead of exposing raw JSON. */
+.admin-settings-section{min-width:0;width:100%}
+.settings-page-heading{align-items:flex-start}
+.settings-editor{padding:24px}
+.settings-editor>.panel-heading{align-items:center;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.settings-panel-title{display:flex;align-items:center;gap:12px;min-width:0}
+.settings-panel-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;background:rgba(37,99,235,.1);color:var(--blue-bright);flex-shrink:0}
+.settings-panel-title h3{font:700 15px Manrope,sans-serif;margin:0}
+.settings-panel-title p{font-size:11px;color:var(--muted);margin:5px 0 0}
+.settings-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px;padding:22px 0}
+.settings-field{display:grid;gap:8px;min-width:0}
+.settings-field-copy{display:grid;gap:5px}
+.settings-field-copy label{font-size:12px;font-weight:700;color:var(--text)}
+.settings-field-copy small{font-size:10px;line-height:1.55;color:var(--muted)}
+.settings-field>input,.settings-field>select,.settings-field>textarea{width:100%;min-width:0;min-height:46px;padding:11px 13px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);outline:none;font:500 13px "DM Sans",sans-serif}
+.settings-field>textarea{resize:vertical;min-height:92px;line-height:1.55}
+.settings-field>input:focus,.settings-field>select:focus,.settings-field>textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+.settings-field-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 14px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.settings-field-toggle .settings-field-copy{gap:0}
+.settings-switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;flex-shrink:0}
+.settings-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.settings-switch>span{width:42px;height:24px;border-radius:20px;background:#8993a3;position:relative;transition:background .2s}
+.settings-switch>span:after{content:"";position:absolute;width:18px;height:18px;top:3px;left:3px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;transition:transform .2s}
+.settings-switch input:checked+span{background:var(--blue)}
+.settings-switch input:checked+span:after{transform:translateX(18px)}
+.settings-switch input:focus-visible+span{outline:3px solid rgba(37,99,235,.25);outline-offset:2px}
+.settings-switch b{font-size:10px;color:var(--muted);min-width:48px}
+.settings-editor-actions{display:flex;gap:10px;flex-wrap:wrap;padding-top:18px;border-top:1px solid var(--line)}
+.settings-editor-actions .button{min-width:145px}
+.settings-loading{display:flex;align-items:center;gap:10px;padding:30px 0;color:var(--muted);font-size:12px}
+.admin-note{display:flex;align-items:flex-start;gap:10px;margin-top:15px;padding:14px 16px;border:1px solid rgba(59,130,246,.18);border-radius:9px;background:rgba(59,130,246,.05);color:var(--muted);font-size:11px;line-height:1.65}
+.admin-note svg{color:var(--blue-bright);flex-shrink:0;margin-top:1px}
+
+/* Mobile navigation and layout corrections shared by the public site and admin. */
+@media(max-width:760px){
+  .desktop-nav.mobile-open{display:flex}
+  .settings-editor{padding:16px}
+  .settings-editor>.panel-heading{align-items:flex-start}
+  .settings-fields{grid-template-columns:minmax(0,1fr);gap:14px;padding:17px 0}
+  .settings-field-toggle{align-items:center}
+  .settings-editor-actions{display:grid;grid-template-columns:1fr}
+  .settings-editor-actions .button{width:100%;min-height:48px}
+  .settings-page-heading{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
+  .settings-page-heading>.button{justify-self:start;max-width:100%}
+  .admin-content{width:100%;padding:22px 14px!important;overflow-x:hidden}
+  .admin-page-heading{display:flex;align-items:flex-start;flex-direction:column;gap:12px;margin-bottom:22px}
+  .admin-page-heading h1{font-size:clamp(25px,7vw,32px);line-height:1.15;overflow-wrap:anywhere}
+  .admin-page-heading p{font-size:12px;line-height:1.6}
+  .admin-panel{padding:16px}
+  .admin-topbar{height:70px;min-height:70px}
+  .admin-topbar>div:last-child{gap:8px}
+  .admin-stat-grid,.settings-grid,.security-control-grid,.cms-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-overview-grid,.portal-columns,.checkout-layout,.product-detail-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-table-wrap,.table-scroll{max-width:100%;overflow-x:auto}
+  .form-two{grid-template-columns:minmax(0,1fr)}
+  .checkout-form{padding:18px}
+  .order-summary{position:static}
+  .product-buy-panel,.hosting-note,.portal-callout{align-items:flex-start;flex-direction:column}
+  .product-buy-panel .buy-price{align-items:flex-start}
+  .hosting-note .text-link{margin-left:0}
+  .cart-line{align-items:flex-start;flex-wrap:wrap;padding:14px}
+  .cart-line-info{min-width:calc(100% - 70px)}
+  .auth-wrap{grid-template-columns:minmax(0,1fr);min-height:calc(100dvh - 70px)}
+  .auth-decoration{display:none}
+  .auth-card{padding:38px 0}
+  .inner-hero h1{overflow-wrap:anywhere}
+  .catalog-search{width:100%;min-width:0}
+  .catalog-grid,.plans-grid,.feature-grid{grid-template-columns:minmax(0,1fr)}
+  .section-pad{padding:64px 0}
+  .footer-top{gap:30px}
+}
+@media(max-width:420px){
+  .header-inner{width:calc(100% - 24px)}
+  .brand-copy small{letter-spacing:.1em}
+  .hero-container,.container,.intro-section{width:calc(100% - 32px)}
+  .hero-copy h1{font-size:clamp(39px,11vw,48px)}
+  .hero-visual{min-height:290px}
+  .floating-chip{max-width:46%;padding:8px}
+  .floating-chip b{font-size:8px}
+  .floating-chip small{font-size:7px}
+  .settings-editor{padding:13px}
+  .settings-panel-title{align-items:flex-start}
+  .settings-panel-title p{max-width:190px;line-height:1.45}
+  .settings-editor>.panel-heading{gap:10px}
+  .settings-editor>.panel-heading>.button{min-height:38px;padding:0 10px}
+  .settings-field-toggle{padding:12px 10px}
+  .settings-switch{gap:7px}
+  .settings-switch b{min-width:43px}
+  .admin-topbar{padding:0 10px!important}
+  .admin-topbar-title{gap:8px}
+  .admin-topbar-title>div>b{font-size:10px}
+  .admin-content{padding:18px 12px!important}
+  .admin-panel{padding:13px}
+}
