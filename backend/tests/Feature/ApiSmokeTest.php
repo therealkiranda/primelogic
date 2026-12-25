@@ -86,4 +86,27 @@ class ApiSmokeTest extends TestCase
             'items' => [['product_id' => 1, 'quantity' => 1]],
         ])->assertUnauthorized();
     }
+
+    public function test_admin_can_suspend_customer_account(): void
+    {
+        $admin = User::create([
+            'name' => 'Platform Admin',
+            'email' => 'admin-test@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'super_admin',
+            'status' => 'active',
+        ]);
+        $customer = User::create([
+            'name' => 'Managed Customer',
+            'email' => 'managed-customer@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)->putJson('/api/admin/customers/'.$customer->id, ['status' => 'suspended'])
+            ->assertOk()
+            ->assertJsonPath('user.status', 'suspended');
+        $this->assertDatabaseHas('users', ['id' => $customer->id, 'status' => 'suspended']);
+    }
 }
