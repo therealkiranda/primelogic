@@ -1,3 +1,15 @@
+## 1.0.5 — 2026-12-25
+- Connected the public product catalogue and product detail pages to published Laravel products.
+- Connected public CMS rendering, including pages created with custom slugs.
+- Replaced customer demo data with authenticated orders, licenses, support tickets and profile data.
+- Replaced the fake checkout confirmation with server-priced Laravel order creation and configurable manual bank-transfer instructions.
+- Added private printable customer invoices with browser Print / Save as PDF.
+- Added administrator customer suspension/reactivation and enforced account status on authenticated API routes.
+- Added password reset endpoints and UI using Laravel's password broker, with explicit SMTP configuration checks.
+- Hardened license activation with stable instance identity and non-mutating domain validation.
+- Added private product release uploads, publishing, SHA-256 metadata and active-license-only customer downloads.
+- Added feature tests for checkout, account suspension, mail configuration, invoice privacy and release download authorization.
+
 ## 1.0.4 — 2026-12-25
 - Merged the CMS Pages & Sections manager into the main branch.
 - Connected CMS page listing, creation, editing, JSON content validation, SEO metadata, and draft/published status to the Laravel admin API.
