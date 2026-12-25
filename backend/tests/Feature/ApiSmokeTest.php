@@ -128,6 +128,7 @@ class ApiSmokeTest extends TestCase
 
         $this->actingAs($admin)->putJson('/api/admin/customers/'.$customer->id, ['status' => 'suspended'])
             ->assertOk();
+        $customer->refresh();
         $this->actingAs($customer)->getJson('/api/customer/orders')
             ->assertForbidden()
             ->assertJsonPath('message', 'This account is suspended. Contact Prime Logic support.');
