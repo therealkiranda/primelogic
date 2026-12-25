@@ -12,20 +12,12 @@ function readXsrfToken(): string {
  try { return decodeURIComponent(match[1]); } catch { return match[1]; }
 }
 
-let csrfRequest: Promise<void> | null = null;
 async function ensureCsrfCookie(): Promise<string> {
- let token=readXsrfToken();
- if(token) return token;
- if(!csrfRequest) {
-  csrfRequest=(async()=>{
-   const response=await fetch(new URL('/sanctum/csrf-cookie',apiOrigin()).toString(),{
-    method:'GET',credentials:'include',headers:{Accept:'application/json'}
-   });
-   if(!response.ok) throw new ApiError('Unable to initialize the secure session. Reload the page and sign in again.',response.status,await response.text());
-  })().finally(()=>{csrfRequest=null;});
- }
- await csrfRequest;
- token=readXsrfToken();
+ const response=await fetch(new URL('/sanctum/csrf-cookie',apiOrigin()).toString(),{
+  method:'GET',credentials:'include',headers:{Accept:'application/json'}
+ });
+ if(!response.ok) throw new ApiError('Unable to initialize the secure session. Reload the page and sign in again.',response.status,await response.text());
+ const token=readXsrfToken();
  if(!token) throw new Error('Laravel did not issue an XSRF token. Check SESSION_DOMAIN, cookie settings and the /sanctum/csrf-cookie endpoint.');
  return token;
 }
