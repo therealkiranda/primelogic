@@ -147,6 +147,12 @@ jobs:
                 draft: false, prerelease: false
               })).data;
             }
+            const existingAssets = await github.rest.repos.listReleaseAssets({ owner, repo, release_id: release.id });
+            for (const asset of existingAssets.data) {
+              if (['primelogic-update.zip', 'manifest.json', 'manifest.sig'].includes(asset.name)) {
+                await github.rest.repos.deleteReleaseAsset({ owner, repo, asset_id: asset.id });
+              }
+            }
             for (const [name, contentType] of [
               ['primelogic-update.zip', 'application/zip'],
               ['manifest.json', 'application/json'],
