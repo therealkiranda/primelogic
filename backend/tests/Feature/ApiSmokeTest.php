@@ -109,4 +109,27 @@ class ApiSmokeTest extends TestCase
             ->assertJsonPath('user.status', 'suspended');
         $this->assertDatabaseHas('users', ['id' => $customer->id, 'status' => 'suspended']);
     }
+    public function test_suspended_customer_cannot_access_authenticated_api(): void
+    {
+        $admin = User::create([
+            'name' => 'Platform Admin',
+            'email' => 'suspend-admin@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'super_admin',
+            'status' => 'active',
+        ]);
+        $customer = User::create([
+            'name' => 'Suspended Customer',
+            'email' => 'suspended@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)->putJson('/api/admin/customers/'.$customer->id, ['status' => 'suspended'])
+            ->assertOk();
+        $this->actingAs($customer)->getJson('/api/customer/orders')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'This account is suspended. Contact Prime Logic support.');
+    }
 }
