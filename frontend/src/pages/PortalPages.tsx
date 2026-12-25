@@ -37,7 +37,8 @@ export function PortalPage({page}:{page:'overview'|'orders'|'downloads'|'license
     (page==='overview'||page==='orders'||page==='invoices')?api.get<Page<Order>>('/customer/orders'):Promise.resolve({data:[]} as Page<Order>),
     (page==='overview'||page==='licenses'||page==='downloads')?api.get<Page<License>>('/customer/licenses'):Promise.resolve({data:[]} as Page<License>),
     (page==='overview'||page==='support')?api.get<Page<Ticket>>('/customer/tickets'):Promise.resolve({data:[]} as Page<Ticket>),
-    api.get<{user:User}>('/auth/me')
+    api.get<{user:User}>('/auth/me'),
+    page==='downloads'?api.get<Release[]>('/customer/downloads'):Promise.resolve([] as Release[])
    ]);
    setOrders(o.data||[]);setLicenses(l.data||[]);setTickets(t.data||[]);setDownloads(d||[]);setUser(u.user);setProfile({name:u.user.name||'',email:u.user.email||'',company:u.user.company||''});
   }catch(e){setError(e instanceof Error?e.message:'Unable to load account data.')}finally{setLoading(false)}},[page]);
