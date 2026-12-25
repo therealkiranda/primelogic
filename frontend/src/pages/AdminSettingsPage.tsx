@@ -80,16 +80,18 @@ export function AdminSettingsPage() {
   const save = async () => {
     setError(''); setNotice('');
     const settings: Record<string, FieldValue> = {};
-    Object.keys(current!.defaults).forEach(key => {
-      const value = values[key];
-      if (typeof current!.defaults[key] === 'number') {
-        const number = Number(value);
-        if (!Number.isFinite(number) || number < 0) throw new Error(prettyLabel(key) + ' must be a valid non-negative number.');
-        settings[key] = number;
-      } else if (Array.isArray(current!.defaults[key])) {
-        settings[key] = typeof value === 'string' ? value.split(',').map(item => item.trim().toUpperCase()).filter(Boolean) : value as string[];
-      } else settings[key] = value;
-    });
+    try {
+      Object.keys(current!.defaults).forEach(key => {
+        const value = values[key] ?? current!.defaults[key];
+        if (typeof current!.defaults[key] === 'number') {
+          const number = Number(value);
+          if (!Number.isFinite(number) || number < 0) throw new Error(prettyLabel(key) + ' must be a valid non-negative number.');
+          settings[key] = number;
+        } else if (Array.isArray(current!.defaults[key])) {
+          settings[key] = typeof value === 'string' ? value.split(',').map(item => item.trim().toUpperCase()).filter(Boolean) : value as string[];
+        } else settings[key] = value;
+      });
+    } catch (e) { setError(e instanceof Error ? e.message : 'Please check the entered values.'); return; }
     setSaving(true);
     try { await api.put('/admin/settings', { settings }); setValues(previous => ({ ...previous, ...settings })); setNotice('Your settings have been saved.'); }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not save settings.'); }
