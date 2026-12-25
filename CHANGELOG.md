@@ -1,3 +1,7 @@
+## 1.0.8 — 2026-12-25
+- Initialize and refresh Laravel Sanctum CSRF cookies before state-changing API requests.
+- Send the decoded XSRF-TOKEN cookie in the X-XSRF-TOKEN header for POST, PUT, PATCH and DELETE requests, fixing CSRF token mismatch during admin actions and system updates.
+
 ## 1.0.7 — 2026-12-25
 - Replaced the raw JSON administration settings editor with labeled, typed form controls and accessible boolean switches.
 - Added responsive mobile layouts for admin settings, dashboard panels, tables, checkout, authentication and public pages.
