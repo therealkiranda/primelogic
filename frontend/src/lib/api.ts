@@ -7,7 +7,7 @@ function apiOrigin(): string {
 }
 
 function readXsrfToken(): string {
- const match=document.cookie.match(/(?:^|;\\s*)XSRF-TOKEN=([^;]+)/);
+ const match=document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
  if(!match) return '';
  try { return decodeURIComponent(match[1]); } catch { return match[1]; }
 }
