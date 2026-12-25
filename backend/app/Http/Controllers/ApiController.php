@@ -31,6 +31,7 @@ class ApiController extends Controller {
  public function me(Request $r){return response()->json(['user'=>$r->user()]);}
  public function forgotPassword(Request $r){
   $v=$r->validate(['email'=>'required|email|max:190']);
+  if(config('mail.default')==='log')return response()->json(['message'=>'Password reset email is not configured. Contact Prime Logic support.'],503);
   try{\Illuminate\Support\Facades\Password::sendResetLink($v);}catch(\Throwable $e){report($e);return response()->json(['message'=>'Password reset email is temporarily unavailable. Contact support.'],503);}
   return response()->json(['message'=>'If an account exists for this email, password reset instructions have been sent.']);
  }
