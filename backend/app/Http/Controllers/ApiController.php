@@ -89,7 +89,7 @@ class ApiController extends Controller {
   $extension=strtolower($file->getClientOriginalExtension());
   $storedName=Str::uuid().'.'.$extension;
   $path=$file->storeAs('product-releases/'.$product->id,$storedName,'local');
-  if(!$path)throw new \\RuntimeException('Unable to store the release package.');
+  if(!$path)throw new \RuntimeException('Unable to store the release package.');
   if($v['status']==='published')ProductRelease::where('product_id',$product->id)->update(['is_latest'=>false]);
   $release=ProductRelease::create(['product_id'=>$product->id,'version'=>$v['version'],'title'=>$v['title'],'notes'=>$v['notes']??null,'file_path'=>$path,'file_name'=>Str::slug($product->slug.'-'.$v['version']).'.zip','file_size'=>$file->getSize(),'sha256'=>hash_file('sha256',$file->getRealPath()),'status'=>$v['status'],'is_latest'=>$v['status']==='published','published_at'=>$v['status']==='published'?now():null]);
   $this->audit($r,'release.uploaded',$release,['product_id'=>$product->id,'version'=>$release->version,'status'=>$release->status]);
