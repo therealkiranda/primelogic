@@ -11,4 +11,10 @@ export async function apiRequest<T>(path:string,options:RequestInit={}):Promise<
  if(!response.ok){if(response.status===401){localStorage.removeItem('pl_access_token');}const message=typeof payload==='object'&&payload&&'message'in payload?String((payload as {message:unknown}).message):`Request failed (${response.status})`;throw new ApiError(message,response.status,payload)}
  return payload as T;
 }
-export const api={get:<T,>(path:string)=>apiRequest<T>(path),post:<T,>(path:string,data:unknown)=>apiRequest<T>(path,{method:'POST',body:JSON.stringify(data)}),put:<T,>(path:string,data:unknown)=>apiRequest<T>(path,{method:'PUT',body:JSON.stringify(data)}),delete:<T,>(path:string)=>apiRequest<T>(path,{method:'DELETE'})};
+export async function downloadFile(path:string,filename='download.zip'){
+ const headers=new Headers({Accept:'application/octet-stream'});const token=localStorage.getItem('pl_access_token');if(token)headers.set('Authorization',`Bearer ${token}`);
+ const response=await fetch(`${API_BASE}${path.startsWith('/')?path:`/${path}`}`,{headers,credentials:'include'});
+ if(!response.ok){const type=response.headers.get('content-type')||'';const payload=type.includes('application/json')?await response.json():await response.text();const message=typeof payload==='object'&&payload&&'message'in payload?String((payload as {message:unknown}).message):`Download failed (${response.status})`;throw new ApiError(message,response.status,payload);}
+ const blob=await response.blob();const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+}
+export const api={upload:<T,>(path:string,data:FormData)=>apiRequest<T>(path,{method:'POST',body:data}),get:<T,>(path:string)=>apiRequest<T>(path),post:<T,>(path:string,data:unknown)=>apiRequest<T>(path,{method:'POST',body:JSON.stringify(data)}),put:<T,>(path:string,data:unknown)=>apiRequest<T>(path,{method:'PUT',body:JSON.stringify(data)}),delete:<T,>(path:string)=>apiRequest<T>(path,{method:'DELETE'})};
