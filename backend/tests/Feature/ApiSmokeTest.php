@@ -51,4 +51,92 @@ class ApiSmokeTest extends TestCase
             ->assertJsonFragment(['slug' => 'visible'])
             ->assertJsonMissing(['slug' => 'hidden']);
     }
+
+    public function test_customer_checkout_creates_pending_order_using_server_price(): void
+    {
+        $user = User::create([
+            'name' => 'Checkout Customer',
+            'email' => 'checkout@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+        $product = Product::create([
+            'name' => 'Checkout Product',
+            'slug' => 'checkout-product',
+            'billing' => 'one-time',
+            'status' => 'published',
+            'price_npr' => 2500,
+        ]);
+
+        $this->actingAs($user)->postJson('/api/checkout/intent', [
+            'currency' => 'NPR',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+            'payment_method' => 'manual',
+        ])->assertCreated()
+            ->assertJsonPath('order.payment_status', 'unpaid')
+            ->assertJsonPath('order.total', '5000.00')
+            ->assertJsonPath('order.items.0.quantity', 2);
+    }
+
+    public function test_checkout_rejects_unauthenticated_requests(): void
+    {
+        $this->postJson('/api/checkout/intent', [
+            'currency' => 'NPR',
+            'items' => [['product_id' => 1, 'quantity' => 1]],
+        ])->assertUnauthorized();
+    }
+
+    public function test_admin_can_suspend_customer_account(): void
+    {
+        $admin = User::create([
+            'name' => 'Platform Admin',
+            'email' => 'admin-test@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'super_admin',
+            'status' => 'active',
+        ]);
+        $customer = User::create([
+            'name' => 'Managed Customer',
+            'email' => 'managed-customer@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)->putJson('/api/admin/customers/'.$customer->id, ['status' => 'suspended'])
+            ->assertOk()
+            ->assertJsonPath('user.status', 'suspended');
+        $this->assertDatabaseHas('users', ['id' => $customer->id, 'status' => 'suspended']);
+    }
+    public function test_suspended_customer_cannot_access_authenticated_api(): void
+    {
+        $admin = User::create([
+            'name' => 'Platform Admin',
+            'email' => 'suspend-admin@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'super_admin',
+            'status' => 'active',
+        ]);
+        $customer = User::create([
+            'name' => 'Suspended Customer',
+            'email' => 'suspended@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)->putJson('/api/admin/customers/'.$customer->id, ['status' => 'suspended'])
+            ->assertOk();
+        $this->actingAs($customer)->getJson('/api/customer/orders')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'This account is suspended. Contact Prime Logic support.');
+    }
+    public function test_password_reset_does_not_claim_delivery_when_mailer_is_log_only(): void
+    {
+        config(['mail.default' => 'log']);
+        $this->postJson('/api/auth/forgot-password', ['email' => 'customer@primelogic.test'])
+            ->assertStatus(503)
+            ->assertJsonPath('message', 'Password reset email is not configured. Contact Prime Logic support.');
+    }
 }
