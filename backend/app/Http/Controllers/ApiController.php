@@ -62,9 +62,61 @@ class ApiController extends Controller {
  public function savePage(Request $r,?int $id=null){$v=$r->validate(['slug'=>'required|alpha_dash|max:150|unique:site_pages,slug'.($id?','.$id:''),'title'=>'required|string|max:190','content'=>'nullable|array','meta_title'=>'nullable|string|max:190','meta_description'=>'nullable|string|max:320','status'=>'required|in:draft,published']);$p=$id?SitePage::findOrFail($id):new SitePage();$p->fill($v)->save();$this->audit($r,'cms.page_saved',$p);return response()->json($p,$id?200:201);}
  public function adminSettings(){return Setting::all()->keyBy('key');}
  public function saveSettings(Request $r){$v=$r->validate(['settings'=>'required|array|max:100']);foreach($v['settings'] as $key=>$value){if(!preg_match('/^[a-z][a-z0-9_.-]{1,100}$/',$key))continue;Setting::updateOrCreate(['key'=>$key],['value'=>['value'=>$value],'is_public'=>false]);}$this->audit($r,'settings.updated',null,['keys'=>array_keys($v['settings'])]);return response()->json(['message'=>'Settings saved']);}
- public function activateLicense(Request $r){$v=$r->validate(['license_key'=>'required|string|max:120','domain'=>'required|string|max:253','environment'=>'nullable|in:production,staging,development','instance_id'=>'nullable|string|max:190']);$hash=hash('sha256',strtoupper(trim($v['license_key'])));$l=License::where('key_hash',$hash)->where('status','active')->with('product','activations')->first();if(!$l)return response()->json(['valid'=>false,'message'=>'Invalid or inactive licence.'],403);if($l->expires_at && $l->expires_at->isPast())return response()->json(['valid'=>false,'message'=>'Licence expired.'],403);$domain=$this->normalizeDomain($v['domain']);$existing=$l->activations->firstWhere('domain',$domain);if(!$existing){$staging=$v['environment']??'production';$activeForEnv=$l->activations->where('status','active')->where('environment',$staging)->count();$limit=$staging==='staging'?1:$l->activation_limit;if($activeForEnv >= $limit)return response()->json(['valid'=>false,'message'=>'Activation limit reached.'],409);$existing=$l->activations()->create(['domain'=>$domain,'environment'=>$staging,'instance_hash'=>hash('sha256',$v['instance_id']??Str::uuid()),'status'=>'active','activated_at'=>now(),'last_verified_at'=>now()]);}else{$existing->update(['last_verified_at'=>now(),'status'=>'active']);}
- $payload=['license_id'=>$l->id,'product'=>$l->product?->slug,'domain'=>$domain,'type'=>$l->type,'issued_at'=>now()->toIso8601String(),'expires_at'=>$l->expires_at?->toIso8601String(),'maintenance_until'=>$l->maintenance_until?->toIso8601String()];$json=json_encode($payload,JSON_UNESCAPED_SLASHES);$secret=base64_decode((string)config('services.license.signing_secret'),true);if(!$secret || strlen($secret)!==SODIUM_CRYPTO_SIGN_SECRETKEYBYTES)return response()->json(['valid'=>true,'payload'=>$payload,'signature'=>null,'warning'=>'Signing key not configured; offline verification unavailable.']);$signature=base64_encode(sodium_crypto_sign_detached($json,$secret));return response()->json(['valid'=>true,'payload'=>$payload,'signature'=>$signature]);}
- public function validateLicense(Request $r){return $this->activateLicense($r);}
+ public function activateLicense(Request $r){
+  $v=$r->validate(['license_key'=>'required|string|max:120','domain'=>'required|string|max:253','environment'=>'nullable|in:production,staging,development','instance_id'=>'required|string|max:190']);
+  $hash=hash('sha256',strtoupper(trim($v['license_key'])));
+  $l=License::where('key_hash',$hash)->where('status','active')->with('product','activations')->first();
+  if(!$l)return response()->json(['valid'=>false,'message'=>'Invalid or inactive licence.'],403);
+  if($l->starts_at && $l->starts_at->isFuture())return response()->json(['valid'=>false,'message'=>'Licence is not active yet.'],403);
+  if($l->expires_at && $l->expires_at->isPast())return response()->json(['valid'=>false,'message'=>'Licence expired.'],403);
+  $domain=$this->normalizeDomain($v['domain']);
+  if(!$this->validLicenseDomain($domain))return response()->json(['valid'=>false,'message'=>'A valid domain is required.'],422);
+  $environment=$v['environment']??'production';
+  $instanceHash=hash('sha256',trim($v['instance_id']));
+  $activation=$l->activations->firstWhere('domain',$domain);
+  if($activation){
+   if($activation->status!=='active')return response()->json(['valid'=>false,'message'=>'This activation is inactive. Request an administrator-approved domain transfer.'],409);
+   if($activation->environment!==$environment)return response()->json(['valid'=>false,'message'=>'This domain is already activated for a different environment.'],409);
+   if(!hash_equals($activation->instance_hash,$instanceHash))return response()->json(['valid'=>false,'message'=>'Instance identity does not match this activation.'],409);
+   $activation->update(['last_verified_at'=>now()]);
+  }else{
+   $activeForEnv=$l->activations->where('status','active')->where('environment',$environment)->count();
+   $limit=$environment==='staging'?1:$l->activation_limit;
+   if($activeForEnv >= $limit)return response()->json(['valid'=>false,'message'=>'Activation limit reached.'],409);
+   $activation=$l->activations()->create(['domain'=>$domain,'environment'=>$environment,'instance_hash'=>$instanceHash,'status'=>'active','activated_at'=>now(),'last_verified_at'=>now()]);
+  }
+  return $this->licenseResponse($l,$domain);
+ }
+ public function validateLicense(Request $r){
+  $v=$r->validate(['license_key'=>'required|string|max:120','domain'=>'required|string|max:253','environment'=>'nullable|in:production,staging,development','instance_id'=>'required|string|max:190']);
+  $hash=hash('sha256',strtoupper(trim($v['license_key'])));
+  $l=License::where('key_hash',$hash)->where('status','active')->with('product','activations')->first();
+  if(!$l)return response()->json(['valid'=>false,'message'=>'Invalid or inactive licence.'],403);
+  if($l->starts_at && $l->starts_at->isFuture())return response()->json(['valid'=>false,'message'=>'Licence is not active yet.'],403);
+  if($l->expires_at && $l->expires_at->isPast())return response()->json(['valid'=>false,'message'=>'Licence expired.'],403);
+  $domain=$this->normalizeDomain($v['domain']);
+  if(!$this->validLicenseDomain($domain))return response()->json(['valid'=>false,'message'=>'A valid domain is required.'],422);
+  $activation=$l->activations->firstWhere('domain',$domain);
+  if(!$activation || $activation->status!=='active')return response()->json(['valid'=>false,'message'=>'This domain is not actively licensed.'],403);
+  if($activation->environment!==($v['environment']??'production'))return response()->json(['valid'=>false,'message'=>'Environment does not match the activation.'],403);
+  if(!hash_equals($activation->instance_hash,hash('sha256',trim($v['instance_id']))))return response()->json(['valid'=>false,'message'=>'Instance identity does not match this activation.'],403);
+  $activation->update(['last_verified_at'=>now()]);
+  return $this->licenseResponse($l,$domain);
+ }
+ private function licenseResponse(License $l,string $domain){
+  $payload=['license_id'=>$l->id,'product'=>$l->product?->slug,'domain'=>$domain,'type'=>$l->type,'issued_at'=>now()->toIso8601String(),'expires_at'=>$l->expires_at?->toIso8601String(),'maintenance_until'=>$l->maintenance_until?->toIso8601String()];
+  $json=json_encode($payload,JSON_UNESCAPED_SLASHES);
+  $secret=base64_decode((string)config('services.license.signing_secret'),true);
+  if(!$secret || strlen($secret)!==SODIUM_CRYPTO_SIGN_SECRETKEYBYTES)return response()->json(['valid'=>false,'message'=>'Licensing signing key is not configured on this server.'],503);
+  $signature=base64_encode(sodium_crypto_sign_detached($json,$secret));
+  return response()->json(['valid'=>true,'payload'=>$payload,'signature'=>$signature]);
+ }
+ private function validLicenseDomain(string $domain):bool{
+  if($domain==='localhost')return true;
+  if(filter_var($domain,FILTER_VALIDATE_IP))return true;
+  if(strlen($domain)>253)return false;
+  return (bool)preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/',$domain);
+ }
  public function createLicense(Request $r){
   $v=$r->validate(['user_id'=>'required|exists:users,id','product_id'=>'required|exists:products,id','type'=>'required|in:perpetual,subscription','activation_limit'=>'nullable|integer|min:1|max:1000','expires_at'=>'nullable|date','maintenance_until'=>'nullable|date','order_id'=>'nullable|exists:orders,id']);
   $raw='PL-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4));
