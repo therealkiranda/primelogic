@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpRight, CheckCircle2, Mail, MapPin } from "lucide-react";
 import { Helmet } from "react-helmet-async";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { Reveal } from "../components/Reveal";
 import { SectionHeading } from "../components/SectionHeading";
 import { services, products, siteConfig } from "../data/site";
@@ -9,6 +9,8 @@ import { api } from "../lib/api";
 import HeroScene from "../components/HeroScene";
 
 type PageKey = "about" | "services" | "solutions" | "products" | "projects" | "contact";
+type CmsSection = { type?:string; eyebrow?:string; title?:string; heading?:string; body?:string; text?:string; description?:string; items?:Array<string|{title?:string;description?:string}>; cta_label?:string; cta_url?:string };
+type CmsPageRecord = { title:string; content?:{intro?:string;description?:string;sections?:CmsSection[]}|null; meta_title?:string|null; meta_description?:string|null };
 const content: Record<Exclude<PageKey, "contact">, { eyebrow: string; title: string; intro: string; bullets: string[] }> = {
   about: { eyebrow: "ABOUT PRIME LOGIC", title: "Technology with a clear purpose.", intro: "Prime Logic is an information technology brand operated by Divine Skill Development Hub Pvt. Ltd. We build software, digital experiences and practical technology solutions for businesses with ambitions to grow.", bullets: ["A practical, delivery-focused engineering mindset", "Modern tools selected for the problem, not the trend", "A commitment to maintainable and dependable solutions"] },
   services: { eyebrow: "OUR SERVICES", title: "The expertise to move ideas forward.", intro: "We work across software, web, mobile and cloud technologies to help organizations build, improve and operate their digital systems.", bullets: ["Professional website design and custom web development", "Reliable web hosting, server management and cloud solutions", "Android and iOS mobile application development", "Social media marketing, content and digital advertising"] },
@@ -21,8 +23,11 @@ export function ContentPage({ page }: { page: PageKey }) {
   const [activeService, setActiveService] = useState(0);
   const [contactNotice, setContactNotice] = useState("");
   const [contactBusy, setContactBusy] = useState(false);
+  const [cmsPage, setCmsPage] = useState<CmsPageRecord | null>(null);
   const isContact = page === "contact";
   const data = isContact ? null : content[page];
+  useEffect(() => { if (isContact) return; let active = true; api.get<CmsPageRecord>(`/public/pages/${page}`).then(result => { if (active) setCmsPage(result); }).catch(() => { if (active) setCmsPage(null); }); return () => { active = false; }; }, [page, isContact]);
+  if (!isContact && cmsPage) return <PublicCmsPage page={cmsPage} fallback={data!} />;
   return (
     <div className="inner-page">
       <Helmet><title>{isContact ? "Contact" : data!.eyebrow} | Prime Logic</title><meta name="description" content={isContact ? "Contact Prime Logic to discuss your next digital project." : data!.intro} /></Helmet>
@@ -35,4 +40,20 @@ export function ContentPage({ page }: { page: PageKey }) {
       </div></section>
     </div>
   );
+}
+
+function PublicCmsPage({page,fallback}:{page:CmsPageRecord;fallback:{eyebrow:string;title:string;intro:string;bullets:string[]}}){
+ const sections=Array.isArray(page.content?.sections)?page.content!.sections!:[];
+ const intro=page.content?.intro||page.content?.description||fallback.intro;
+ return <div className="inner-page"><Helmet><title>{page.meta_title||page.title} | Prime Logic</title>{page.meta_description&&<meta name="description" content={page.meta_description}/>}</Helmet><section className="inner-hero"><div className="container"><span className="eyebrow"><i/>{fallback.eyebrow}</span><h1>{page.title}</h1><p>{intro}</p></div><div className="inner-hero-glow"/></section><section className="inner-content section-pad"><div className="container">{sections.map((section,index)=>{const title=section.heading||section.title;const body=section.body||section.text||section.description;const items=Array.isArray(section.items)?section.items:[];if(section.type==='cta')return <div className="hosting-note" key={index}><div><b>{title||'Ready to get started?'}</b><p>{body||''}</p></div>{section.cta_url?.startsWith('/')?<Link className="text-link" to={section.cta_url}>{section.cta_label||'Get in touch'} <ArrowUpRight size={15}/></Link>:section.cta_url?<a className="text-link" href={section.cta_url} target="_blank" rel="noreferrer">{section.cta_label||'Learn more'} <ArrowUpRight size={15}/></a>:<Link className="text-link" to="/contact">{section.cta_label||'Contact us'} <ArrowUpRight size={15}/></Link>}</div>;if(section.type==='features'||section.type==='cards')return <div className="cms-public-section" key={index}>{section.eyebrow&&<span className="eyebrow"><i/>{section.eyebrow}</span>}{title&&<h2>{title}</h2>}{body&&<p>{body}</p>}<div className={section.type==='cards'?'inner-service-list':'feature-grid'}>{items.map((item,i)=>{const itemTitle=typeof item==='string'?item:item.title||'';const itemBody=typeof item==='string'?'':item.description||'';return <div key={i}>{section.type==='features'&&<CheckCircle2 size={17}/>}<b>{itemTitle}</b>{itemBody&&<p>{itemBody}</p>}</div>})}</div></div>;return <div className="cms-public-section" key={index}>{section.eyebrow&&<span className="eyebrow"><i/>{section.eyebrow}</span>}{title&&<h2>{title}</h2>}{body&&<p>{body}</p>}{items.length>0&&<ul className="check-list content-checks">{items.map((item,i)=><li key={i}><CheckCircle2 size={17}/>{typeof item==='string'?item:item.title||item.description||''}</li>)}</ul>}</div>})}{sections.length===0&&<div className="content-columns"><div><h2>{page.title}</h2><p>{intro}</p><ul className="check-list content-checks">{fallback.bullets.map(item=><li key={item}><CheckCircle2 size={18}/>{item}</li>)}</ul></div></div>}<div className="cms-public-footer"><Link to="/contact" className="button button-primary">Talk to our team <ArrowUpRight size={16}/></Link></div></div></section></div>;
+}
+
+export function CmsRoutePage(){
+ const {slug=''}=useParams();
+ const [page,setPage]=useState<CmsPageRecord|null>(null);
+ const [loading,setLoading]=useState(true);
+ useEffect(()=>{let active=true;setLoading(true);api.get<CmsPageRecord>(`/public/pages/${encodeURIComponent(slug)}`).then(result=>{if(active)setPage(result)}).catch(()=>{if(active)setPage(null)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[slug]);
+ if(loading)return <div className="container section-pad"><p>Loading page…</p></div>;
+ if(!page)return <div className="container section-pad"><h1>Page not found</h1><p>This page is not published.</p><Link to="/">Return to home</Link></div>;
+ return <PublicCmsPage page={page} fallback={{eyebrow:'PRIME LOGIC',title:page.title,intro:page.content?.intro||page.content?.description||'',bullets:[]}}/>;
 }
