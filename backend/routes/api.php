@@ -18,7 +18,7 @@ Route::middleware('auth:sanctum')->group(function(){
   Route::get('/dashboard',[API::class,'adminDashboard']);
   Route::get('/products',[API::class,'adminProducts']);Route::post('/products',[API::class,'saveProduct']);Route::put('/products/{id}',[API::class,'saveProduct']);
   Route::get('/orders',[API::class,'adminOrders']);Route::put('/orders/{id}',[API::class,'updateOrder']);
-  Route::get('/customers',[API::class,'adminCustomers']);Route::get('/licenses',[API::class,'adminLicenses']);Route::post('/licenses',[API::class,'createLicense']);Route::put('/licenses/{id}/revoke',[API::class,'revokeLicense']);
+  Route::get('/customers',[API::class,'adminCustomers']);Route::put('/customers/{id}',[API::class,'updateCustomer']);Route::get('/licenses',[API::class,'adminLicenses']);Route::post('/licenses',[API::class,'createLicense']);Route::put('/licenses/{id}/revoke',[API::class,'revokeLicense']);
   Route::get('/tickets',[API::class,'adminTickets']);Route::put('/tickets/{id}',[API::class,'replyTicket']);
   Route::get('/pages',[API::class,'adminPages']);Route::post('/pages',[API::class,'savePage']);Route::put('/pages/{id}',[API::class,'savePage']);
   Route::get('/settings',[API::class,'adminSettings']);Route::put('/settings',[API::class,'saveSettings']);
