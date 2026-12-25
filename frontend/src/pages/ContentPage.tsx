@@ -22,9 +22,12 @@ const content: Record<Exclude<PageKey, "contact">, { eyebrow: string; title: str
 export function ContentPage({ page }: { page: PageKey }) {
   const [activeService, setActiveService] = useState(0);
   const [contactNotice, setContactNotice] = useState("");
-  const [contactBusy, setContactBusy] = useState(false);\n  const [cmsPage, setCmsPage] = useState<CmsPageRecord | null>(null);
+  const [contactBusy, setContactBusy] = useState(false);
+  const [cmsPage, setCmsPage] = useState<CmsPageRecord | null>(null);
   const isContact = page === "contact";
-  const data = isContact ? null : content[page];\n  useEffect(() => { if (isContact) return; let active = true; api.get<CmsPageRecord>(`/public/pages/${page}`).then(result => { if (active) setCmsPage(result); }).catch(() => { if (active) setCmsPage(null); }); return () => { active = false; }; }, [page, isContact]);\n  if (!isContact && cmsPage) return <PublicCmsPage page={cmsPage} fallback={data!} />;
+  const data = isContact ? null : content[page];
+  useEffect(() => { if (isContact) return; let active = true; api.get<CmsPageRecord>(`/public/pages/${page}`).then(result => { if (active) setCmsPage(result); }).catch(() => { if (active) setCmsPage(null); }); return () => { active = false; }; }, [page, isContact]);
+  if (!isContact && cmsPage) return <PublicCmsPage page={cmsPage} fallback={data!} />;
   return (
     <div className="inner-page">
       <Helmet><title>{isContact ? "Contact" : data!.eyebrow} | Prime Logic</title><meta name="description" content={isContact ? "Contact Prime Logic to discuss your next digital project." : data!.intro} /></Helmet>
