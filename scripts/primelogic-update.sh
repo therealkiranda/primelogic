@@ -16,6 +16,7 @@ DB_USER=""
 DB_PASS=""
 DB_HOST="127.0.0.1"
 DB_PORT="3306"
+PACKAGE_ROOT=""
 mkdir -p "$LOG_DIR" "$STATUS_DIR" "$BACKUP_ROOT"
 chmod 700 "$BACKUP_ROOT"
 exec >>"$LOG" 2>&1
@@ -104,9 +105,22 @@ while IFS= read -r entry; do
   [[ "$entry" != /* && "$entry" != *../* && "$entry" != .. ]] || fail "Unsafe path found in update archive."
 done < <(unzip -Z1 "$TMP/$PACKAGE")
 unzip -q "$TMP/$PACKAGE" -d "$TMP/extract" || fail "Package archive is invalid."
-[[ -f "$TMP/extract/backend/artisan" && -f "$TMP/extract/VERSION" ]] || fail "Package does not contain a valid Prime Logic application."
-[[ -d "$TMP/extract/backend/resources/views" ]] || fail "Package is missing backend/resources/views; refusing update before maintenance mode."
-[[ "$(cat "$TMP/extract/VERSION")" == "$VERSION" ]] || fail "Package VERSION does not match its signed manifest."
+# Accept both supported release layouts:
+#   backend/artisan + VERSION
+#   primelogic/backend/artisan + primelogic/VERSION
+if [[ -f "$TMP/extract/backend/artisan" && -f "$TMP/extract/VERSION" ]]; then
+  PACKAGE_ROOT="$TMP/extract"
+elif [[ -f "$TMP/extract/primelogic/backend/artisan" && -f "$TMP/extract/primelogic/VERSION" ]]; then
+  PACKAGE_ROOT="$TMP/extract/primelogic"
+else
+  echo "Archive root entries:"
+  unzip -Z1 "$TMP/$PACKAGE" | head -n 40 || true
+  fail "Package does not contain a valid Prime Logic application (expected backend/artisan and VERSION at archive root or under primelogic/)."
+fi
+# Laravel can operate with an empty views directory; ensure it exists even
+# when a ZIP implementation omits empty directories from the archive.
+mkdir -p "$PACKAGE_ROOT/backend/resources/views"
+[[ "$(cat "$PACKAGE_ROOT/VERSION")" == "$VERSION" ]] || fail "Package VERSION does not match its signed manifest."
 
 DBJSON="$(runuser -u "$WEB_USER" -- "$PHP_BIN" -r 'require $argv[1]."/vendor/autoload.php";$e=Dotenv\Dotenv::createImmutable($argv[1])->safeLoad();echo json_encode([$e["DB_DATABASE"]??"",$e["DB_USERNAME"]??"",$e["DB_PASSWORD"]??"",$e["DB_HOST"]??"127.0.0.1",$e["DB_PORT"]??"3306"]);' "$APP_DIR/backend")"
 DB_NAME="$("$PHP_BIN" -r '$x=json_decode($argv[1],true);echo $x[0]??"";' "$DBJSON")"
@@ -127,7 +141,8 @@ chown root:root "$DB_BACKUP"; chmod 600 "$DB_BACKUP"
 (cd "$APP_DIR/backend" && sudo -u "$WEB_USER" "$PHP_BIN" artisan down --retry=60) || fail "Could not enable maintenance mode."
 UPDATE_APPLIED=1
 write_status "$("$PHP_BIN" -r 'echo json_encode(["state"=>"installing","current_version"=>$argv[1],"target_version"=>$argv[2],"started_at"=>date(DATE_ATOM)]);' "$CURRENT" "$VERSION")"
-rsync -a --delete --exclude='backend/.env' --exclude='backend/storage/' --exclude='.git/' --exclude='node_modules/' --exclude='frontend/.env.production' --exclude='backend/public/storage' --exclude='backend/public/.well-known' "$TMP/extract/" "$APP_DIR/" || fail "Could not copy verified update files."
+rsync -a --delete --exclude='backend/.env' --exclude='backend/storage/' --exclude='.git/' --exclude='node_modules/' --exclude='frontend/.env.production' --exclude='backend/public/storage' --exclude='backend/public/.well-known' "$PACKAGE_ROOT/" "$APP_DIR/" || fail "Could not copy verified update files."
+mkdir -p "$APP_DIR/backend/resources/views"
 chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/app" "$APP_DIR/backend/bootstrap" "$APP_DIR/backend/config" "$APP_DIR/backend/database" "$APP_DIR/backend/public" "$APP_DIR/backend/routes" "$APP_DIR/backend/resources" "$APP_DIR/backend/vendor" "$APP_DIR/frontend" 2>/dev/null || true
 (cd "$APP_DIR/backend" && sudo -u "$WEB_USER" "$PHP_BIN" artisan migrate --force) || fail "Database migrations failed; previous code and database will be restored."
 (cd "$APP_DIR/backend" && sudo -u "$WEB_USER" "$PHP_BIN" artisan optimize:clear) || fail "Laravel cache clear failed."
