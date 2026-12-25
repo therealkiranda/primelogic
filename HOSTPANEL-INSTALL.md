@@ -58,7 +58,7 @@ Remove `INITIAL_ADMIN_PASSWORD` from `.env` immediately after the initial admin 
 Generate and retain a dedicated Ed25519 licensing key pair. The private key must remain only in this Laravel service; the public key is returned by `/api/public/config` for product adapters.
 
 ```bash
-php -r '$pair=sodium_crypto_sign_keypair(); printf("LICENSE_SIGNING_SECRET=%s\\nLICENSE_PUBLIC_KEY=%s\\n", base64_encode(sodium_crypto_sign_secretkey($pair)), base64_encode(sodium_crypto_sign_publickey($pair)));'
+php -r '$pair=sodium_crypto_sign_keypair(); printf("LICENSE_SIGNING_SECRET=%s\nLICENSE_PUBLIC_KEY=%s\n", base64_encode(sodium_crypto_sign_secretkey($pair)), base64_encode(sodium_crypto_sign_publickey($pair)));'
 ```
 
 Put both values into `.env` and protect the file. Do not regenerate them after licenses have been issued. License activation returns HTTP 503 until the private signing key is configured.
