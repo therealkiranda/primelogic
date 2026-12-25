@@ -18,8 +18,7 @@ const statusClass=(s:string)=>['paid','active','fulfilled','answered','closed'].
 
 export function PortalLayout(){
  const [user,setUser]=useState<User|null>(null); const [checking,setChecking]=useState(true); const navigate=useNavigate();
- useEffect(()=>{let active=true;api.get<{user:User}>('/auth/me'),
-    page==='downloads'?api.get<Release[]>('/customer/downloads'):Promise.resolve([] as Release[]).then(r=>{if(!active)return;if(r.user.role!=='customer'){navigate(r.user.role==='admin'||r.user.role==='super_admin'?'/admin':'/login',{replace:true});return;}setUser(r.user)}).catch(()=>navigate('/login',{replace:true})).finally(()=>{if(active)setChecking(false)});return()=>{active=false}},[navigate]);
+ useEffect(()=>{let active=true;api.get<{user:User}>('/auth/me').then(r=>{if(!active)return;if(r.user.role!=='customer'){navigate(r.user.role==='admin'||r.user.role==='super_admin'?'/admin':'/login',{replace:true});return;}setUser(r.user)}).catch(()=>navigate('/login',{replace:true})).finally(()=>{if(active)setChecking(false)});return()=>{active=false}},[navigate]);
  const logout=async()=>{try{await api.post('/auth/logout',{})}finally{localStorage.removeItem('pl_access_token');navigate('/login',{replace:true})}};
  if(checking)return <div className="auth-card"><p>Verifying customer session…</p></div>;
  if(!user)return null;
