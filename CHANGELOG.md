@@ -1,3 +1,8 @@
+## 1.0.4 — 2026-12-25
+- Merged the CMS Pages & Sections manager into the main branch.
+- Connected CMS page listing, creation, editing, JSON content validation, SEO metadata, and draft/published status to the Laravel admin API.
+- Fixed frontend TypeScript imports required by the CMS integration.
+
 ## 1.0.3
 - Updater starts through a systemd path unit (no sudo from PHP).
 - Separate rate limits per endpoint.
