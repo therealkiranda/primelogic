@@ -1,7 +1,7 @@
 import type { ReactNode, FormEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useNavigate } from 'react-router-dom';
-import { Activity, ArrowRight, Bell, CircleHelp, FileText, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Package, ShieldCheck, UserRound } from 'lucide-react';
+import { Activity, ArrowRight, CircleHelp, FileText, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Package, ShieldCheck, UserRound } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { api } from '../lib/api';
 
@@ -9,14 +9,14 @@ type User = { id:number; name:string; email:string; company?:string|null; role:s
 type Order = { id:number; number:string; currency:string; total:string|number; status:string; payment_status:string; created_at:string; items:{product_name:string;quantity:number}[] };
 type License = { id:number; key_prefix:string; type:string; status:string; expires_at:string|null; maintenance_until:string|null; product?:{name:string}; activations:{domain:string;environment:string;status:string}[] };
 type Ticket = { id:number; subject:string; message:string; admin_reply?:string|null; status:string; created_at:string };
-type Page<T> = { data:T[]; current_page:number; last_page:number; total:number };
+type Page<T> = { data:T[] };
 const nav=[['Overview','/portal',LayoutDashboard],['Orders','/portal/orders',Package],['Licenses','/portal/licenses',KeyRound],['Invoices','/portal/invoices',FileText],['Support','/portal/support',LifeBuoy],['Profile','/portal/profile',UserRound]] as const;
 const money=(n:number|string,c='NPR')=>new Intl.NumberFormat('en-US',{style:'currency',currency:c,maximumFractionDigits:2}).format(Number(n||0));
 const date=(v?:string|null)=>v?new Date(v).toLocaleDateString():'—';
 const statusClass=(s:string)=>['paid','active','fulfilled','answered','closed'].includes(s)?'status-green':'status-amber';
 
 export function PortalLayout(){
- const [user,setUser]=useState<User|null>(null); const [checking,setChecking]=useState(true); const [error,setError]=useState(''); const navigate=useNavigate();
+ const [user,setUser]=useState<User|null>(null); const [checking,setChecking]=useState(true); const navigate=useNavigate();
  useEffect(()=>{let active=true;api.get<{user:User}>('/auth/me').then(r=>{if(!active)return;if(r.user.role!=='customer'){navigate(r.user.role==='admin'||r.user.role==='super_admin'?'/admin':'/login',{replace:true});return;}setUser(r.user)}).catch(()=>navigate('/login',{replace:true})).finally(()=>{if(active)setChecking(false)});return()=>{active=false}},[navigate]);
  const logout=async()=>{try{await api.post('/auth/logout',{})}finally{localStorage.removeItem('pl_access_token');navigate('/login',{replace:true})}};
  if(checking)return <div className="auth-card"><p>Verifying customer session…</p></div>;
