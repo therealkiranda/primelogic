@@ -114,4 +114,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" primelogic-update.zip manifest.json manifest.sig             --title "Prime Logic $GITHUB_REF_NAME"             --notes "Signed Prime Logic platform release. Update packages are verified with Ed25519 and SHA-256 before installation."
+          TAG="$GITHUB_REF_NAME"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Prime Logic $TAG" --notes "Signed release assets are being generated."
+          fi
+          gh release upload "$TAG" primelogic-update.zip manifest.json manifest.sig --clobber
+          gh release edit "$TAG" --title "Prime Logic $TAG" --notes "Signed Prime Logic platform release. Update packages are verified with Ed25519 and SHA-256 before installation."
