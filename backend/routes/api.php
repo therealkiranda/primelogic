@@ -14,11 +14,11 @@ Route::post('/licenses/validate',[API::class,'validateLicense'])->middleware('th
 Route::middleware(['auth:sanctum','active.account'])->group(function(){
  Route::post('/auth/logout',[API::class,'logout']);Route::get('/auth/me',[API::class,'me']);
  Route::put('/customer/profile',[API::class,'updateProfile']);
- Route::get('/customer/orders',[API::class,'customerOrders']);Route::get('/customer/orders/{id}/invoice',[API::class,'customerInvoice']);Route::get('/customer/licenses',[API::class,'customerLicenses']);Route::get('/customer/tickets',[API::class,'customerTickets']);Route::post('/customer/tickets',[API::class,'createTicket']);
+ Route::get('/customer/orders',[API::class,'customerOrders']);Route::get('/customer/orders/{id}/invoice',[API::class,'customerInvoice']);Route::get('/customer/licenses',[API::class,'customerLicenses']);Route::get('/customer/downloads',[API::class,'customerDownloads']);Route::get('/customer/releases/{id}/download',[API::class,'downloadRelease']);Route::get('/customer/tickets',[API::class,'customerTickets']);Route::post('/customer/tickets',[API::class,'createTicket']);
  Route::post('/checkout/intent',[API::class,'checkout']);
  Route::prefix('admin')->middleware('admin')->group(function(){
   Route::get('/dashboard',[API::class,'adminDashboard']);
-  Route::get('/products',[API::class,'adminProducts']);Route::post('/products',[API::class,'saveProduct']);Route::put('/products/{id}',[API::class,'saveProduct']);
+  Route::get('/products',[API::class,'adminProducts']);Route::get('/releases',[API::class,'adminReleases']);Route::post('/releases',[API::class,'uploadRelease']);Route::put('/releases/{id}',[API::class,'updateRelease']);Route::post('/products',[API::class,'saveProduct']);Route::put('/products/{id}',[API::class,'saveProduct']);
   Route::get('/orders',[API::class,'adminOrders']);Route::put('/orders/{id}',[API::class,'updateOrder']);
   Route::get('/customers',[API::class,'adminCustomers']);Route::put('/customers/{id}',[API::class,'updateCustomer']);Route::get('/licenses',[API::class,'adminLicenses']);Route::post('/licenses',[API::class,'createLicense']);Route::put('/licenses/{id}/revoke',[API::class,'revokeLicense']);
   Route::get('/tickets',[API::class,'adminTickets']);Route::put('/tickets/{id}',[API::class,'replyTicket']);
