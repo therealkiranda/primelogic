@@ -1,3 +1,8 @@
+## 1.0.7 — 2026-12-25
+- Replaced the raw JSON administration settings editor with labeled, typed form controls and accessible boolean switches.
+- Added responsive mobile layouts for admin settings, dashboard panels, tables, checkout, authentication and public pages.
+- Fixed the public mobile navigation toggle so the hamburger menu opens the navigation drawer.
+
 ## 1.0.5 — 2026-12-25
 - Connected the public product catalogue and product detail pages to published Laravel products.
 - Connected public CMS rendering, including pages created with custom slugs.
