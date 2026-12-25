@@ -51,4 +51,39 @@ class ApiSmokeTest extends TestCase
             ->assertJsonFragment(['slug' => 'visible'])
             ->assertJsonMissing(['slug' => 'hidden']);
     }
+
+    public function test_customer_checkout_creates_pending_order_using_server_price(): void
+    {
+        $user = User::create([
+            'name' => 'Checkout Customer',
+            'email' => 'checkout@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+        $product = Product::create([
+            'name' => 'Checkout Product',
+            'slug' => 'checkout-product',
+            'billing' => 'one-time',
+            'status' => 'published',
+            'price_npr' => 2500,
+        ]);
+
+        $this->actingAs($user)->postJson('/api/checkout/intent', [
+            'currency' => 'NPR',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+            'payment_method' => 'manual',
+        ])->assertCreated()
+            ->assertJsonPath('order.payment_status', 'unpaid')
+            ->assertJsonPath('order.total', '5000.00')
+            ->assertJsonPath('order.items.0.quantity', 2);
+    }
+
+    public function test_checkout_rejects_unauthenticated_requests(): void
+    {
+        $this->postJson('/api/checkout/intent', [
+            'currency' => 'NPR',
+            'items' => [['product_id' => 1, 'quantity' => 1]],
+        ])->assertUnauthorized();
+    }
 }
