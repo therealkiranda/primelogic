@@ -6,6 +6,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Models\Product;
+use App\Models\License;
+use App\Models\ProductRelease;
+use Illuminate\Support\Facades\Storage;
 
 class ApiSmokeTest extends TestCase
 {
