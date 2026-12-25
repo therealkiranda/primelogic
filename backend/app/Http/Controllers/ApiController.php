@@ -171,7 +171,7 @@ class ApiController extends Controller {
   $secret=base64_decode((string)config('services.license.signing_secret'),true);
   if(!$secret || strlen($secret)!==SODIUM_CRYPTO_SIGN_SECRETKEYBYTES)return response()->json(['valid'=>false,'message'=>'Licensing signing key is not configured on this server.'],503);
   $signature=base64_encode(sodium_crypto_sign_detached($json,$secret));
-  return response()->json(['valid'=>true,'payload'=>$payload,'signature'=>$signature]);
+  return response()->json(['valid'=>true,'payload'=>$payload,'signed_payload'=>base64_encode($json),'signature'=>$signature,'signature_algorithm'=>'Ed25519']);
  }
  private function validLicenseDomain(string $domain):bool{
   if($domain==='localhost')return true;
