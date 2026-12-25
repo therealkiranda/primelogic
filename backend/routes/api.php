@@ -14,7 +14,7 @@ Route::post('/licenses/validate',[API::class,'validateLicense'])->middleware('th
 Route::middleware(['auth:sanctum','active.account'])->group(function(){
  Route::post('/auth/logout',[API::class,'logout']);Route::get('/auth/me',[API::class,'me']);
  Route::put('/customer/profile',[API::class,'updateProfile']);
- Route::get('/customer/orders',[API::class,'customerOrders']);Route::get('/customer/licenses',[API::class,'customerLicenses']);Route::get('/customer/tickets',[API::class,'customerTickets']);Route::post('/customer/tickets',[API::class,'createTicket']);
+ Route::get('/customer/orders',[API::class,'customerOrders']);Route::get('/customer/orders/{id}/invoice',[API::class,'customerInvoice']);Route::get('/customer/licenses',[API::class,'customerLicenses']);Route::get('/customer/tickets',[API::class,'customerTickets']);Route::post('/customer/tickets',[API::class,'createTicket']);
  Route::post('/checkout/intent',[API::class,'checkout']);
  Route::prefix('admin')->middleware('admin')->group(function(){
   Route::get('/dashboard',[API::class,'adminDashboard']);
