@@ -9,7 +9,7 @@ Route::post('/auth/login',[API::class,'login'])->middleware('throttle:10,1,login
 Route::post('/contact',[API::class,'contact'])->middleware('throttle:5,1,contact');
 Route::post('/licenses/activate',[API::class,'activateLicense'])->middleware('throttle:20,1,activate');
 Route::post('/licenses/validate',[API::class,'validateLicense'])->middleware('throttle:60,1,validate');
-Route::middleware('auth:sanctum')->group(function(){
+Route::middleware(['auth:sanctum','active.account'])->group(function(){
  Route::post('/auth/logout',[API::class,'logout']);Route::get('/auth/me',[API::class,'me']);
  Route::put('/customer/profile',[API::class,'updateProfile']);
  Route::get('/customer/orders',[API::class,'customerOrders']);Route::get('/customer/licenses',[API::class,'customerLicenses']);Route::get('/customer/tickets',[API::class,'customerTickets']);Route::post('/customer/tickets',[API::class,'createTicket']);
