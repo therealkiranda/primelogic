@@ -1,6 +1,6 @@
 <?php
 namespace App\Http\Controllers;
-use App\Models\{User,Product,Order,OrderItem,License,LicenseActivation,SupportTicket,SitePage,Setting,AuditLog};
+use App\Models\{User,Product,Order,OrderItem,License,LicenseActivation,SupportTicket,SitePage,Setting,AuditLog,ProductRelease};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth,DB,Hash,RateLimiter,Storage};
 use Illuminate\Support\Str;
@@ -81,6 +81,40 @@ class ApiController extends Controller {
  public function adminOrders(){return Order::with('user','items')->latest()->paginate(50);}
  public function updateOrder(Request $r,int $id){$v=$r->validate(['status'=>'sometimes|in:pending,processing,fulfilled,cancelled,refunded','payment_status'=>'sometimes|in:unpaid,pending,paid,failed,refunded','payment_method'=>'sometimes|string|max:50','notes'=>'nullable|string|max:5000']);return DB::transaction(function()use($r,$id,$v){$o=Order::with('items.product')->lockForUpdate()->findOrFail($id);$o->update($v);$issued=[];if(($v['payment_status']??null)==='paid'){foreach($o->items as $item){if(!$item->product_id)continue;$p=$item->product;if(!$p)continue;$existingCount=License::where('order_id',$o->id)->where('product_id',$item->product_id)->count();$missing=max(0,(int)$item->quantity-$existingCount);$type=$item->billing==='one-time'?'perpetual':'subscription';$expires=$type==='subscription'?now()->add($item->billing==='monthly'?1:12,'months'):null;for($copy=0;$copy<$missing;$copy++){$raw='PL-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4));$license=License::create(['user_id'=>$o->user_id,'product_id'=>$p->id,'order_id'=>$o->id,'key_hash'=>hash('sha256',$raw),'key_prefix'=>substr($raw,0,7),'type'=>$type,'status'=>'active','activation_limit'=>$p->activation_limit,'starts_at'=>now(),'expires_at'=>$expires,'maintenance_until'=>now()->addMonths($p->maintenance_months)]);$issued[]=['license_id'=>$license->id,'product'=>$p->name,'license_key'=>$raw];}}}$this->audit($r,'order.updated',$o,$v+['licenses_issued'=>count($issued)]);return response()->json(['order'=>$o->fresh()->load('items','user'),'issued_licenses'=>$issued]);});}
  public function adminCustomers(){return User::where('role','customer')->latest()->paginate(50);}
+ public function adminReleases(){return ProductRelease::with('product')->latest()->paginate(50);}
+ public function uploadRelease(Request $r){
+  $v=$r->validate(['product_id'=>'required|exists:products,id','version'=>'required|string|max:40','title'=>'required|string|max:190','notes'=>'nullable|string|max:20000','status'=>'required|in:draft,published','package'=>'required|file|mimes:zip|max:512000']);
+  $product=Product::findOrFail($v['product_id']);
+  $file=$r->file('package');
+  $extension=strtolower($file->getClientOriginalExtension());
+  $storedName=Str::uuid().'.'.$extension;
+  $path=$file->storeAs('product-releases/'.$product->id,$storedName,'local');
+  if(!$path)throw new \\RuntimeException('Unable to store the release package.');
+  if($v['status']==='published')ProductRelease::where('product_id',$product->id)->update(['is_latest'=>false]);
+  $release=ProductRelease::create(['product_id'=>$product->id,'version'=>$v['version'],'title'=>$v['title'],'notes'=>$v['notes']??null,'file_path'=>$path,'file_name'=>Str::slug($product->slug.'-'.$v['version']).'.zip','file_size'=>$file->getSize(),'sha256'=>hash_file('sha256',$file->getRealPath()),'status'=>$v['status'],'is_latest'=>$v['status']==='published','published_at'=>$v['status']==='published'?now():null]);
+  $this->audit($r,'release.uploaded',$release,['product_id'=>$product->id,'version'=>$release->version,'status'=>$release->status]);
+  return response()->json(['release'=>$release->load('product'),'message'=>'Release package uploaded.'],201);
+ }
+ public function updateRelease(Request $r,int $id){
+  $v=$r->validate(['status'=>'required|in:draft,published']);
+  $release=ProductRelease::findOrFail($id);
+  DB::transaction(function()use($release,$v){if($v['status']==='published')ProductRelease::where('product_id',$release->product_id)->where('id','!=',$release->id)->update(['is_latest'=>false]);$release->update(['status'=>$v['status'],'is_latest'=>$v['status']==='published','published_at'=>$v['status']==='published'?($release->published_at??now()):null]);});
+  $this->audit($r,'release.status_updated',$release,$v);
+  return response()->json($release->fresh()->load('product'));
+ }
+ public function customerDownloads(Request $r){
+  $productIds=$r->user()->licenses()->where('status','active')->where(fn($q)=>$q->whereNull('expires_at')->orWhere('expires_at','>',now()))->pluck('product_id')->filter()->unique();
+  return ProductRelease::with('product:id,name,slug')->whereIn('product_id',$productIds)->where('status','published')->orderByDesc('published_at')->get(['id','product_id','version','title','notes','file_name','file_size','sha256','published_at']);
+ }
+ public function downloadRelease(Request $r,int $id){
+  $release=ProductRelease::where('status','published')->findOrFail($id);
+  $licensed=$r->user()->licenses()->where('product_id',$release->product_id)->where('status','active')->where(fn($q)=>$q->whereNull('expires_at')->orWhere('expires_at','>',now()))->exists();
+  if(!$licensed)return response()->json(['message'=>'An active license for this product is required.'],403);
+  if(!Storage::disk('local')->exists($release->file_path))abort(404,'Release package not found.');
+  $this->audit($r,'release.downloaded',$release,['product_id'=>$release->product_id,'version'=>$release->version]);
+  return Storage::disk('local')->download($release->file_path,$release->file_name);
+ }
+
  public function updateCustomer(Request $r,int $id){$v=$r->validate(['status'=>'required|in:active,suspended']);$u=User::where('role','customer')->findOrFail($id);$u->update(['status'=>$v['status']]);$this->audit($r,'customer.status_updated',$u,$v);return response()->json(['user'=>$u->fresh(),'message'=>'Customer status updated.']);}
  public function adminLicenses(){return License::with('user','product','activations')->latest()->paginate(50);}
  public function revokeLicense(Request $r,int $id){$l=License::findOrFail($id);$l->update(['status'=>'revoked']);$this->audit($r,'license.revoked',$l);return $l;}
