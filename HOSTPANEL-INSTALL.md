@@ -1,4 +1,4 @@
-# Prime Logic v1.0.0 — HostPanel deployment notes
+# Prime Logic v1.0.5 — HostPanel deployment notes
 
 Target: existing HostPanel site `primelogic.com.np` on VM02.
 Site user: `primelogic`; private app path: `/home/primelogic/app`.
@@ -54,6 +54,18 @@ php artisan db:seed --force
 ```
 
 Remove `INITIAL_ADMIN_PASSWORD` from `.env` immediately after the initial admin is created. Never run `migrate:fresh` against production.
+
+Generate and retain a dedicated Ed25519 licensing key pair. The private key must remain only in this Laravel service; the public key is returned by `/api/public/config` for product adapters.
+
+```bash
+php -r '$pair=sodium_crypto_sign_keypair(); printf("LICENSE_SIGNING_SECRET=%s\\nLICENSE_PUBLIC_KEY=%s\\n", base64_encode(sodium_crypto_sign_secretkey($pair)), base64_encode(sodium_crypto_sign_publickey($pair)));'
+```
+
+Put both values into `.env` and protect the file. Do not regenerate them after licenses have been issued. License activation returns HTTP 503 until the private signing key is configured.
+
+Password reset emails require a real SMTP mailer. `MAIL_MAILER=log` is intentionally treated as unconfigured and the API returns 503 rather than claiming an email was delivered. Set `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, and `MAIL_FROM_ADDRESS` before enabling password resets.
+
+Set the public manual payment details in Admin → Settings → Commerce. Checkout creates an order and marks payment pending; it does not collect money. The admin must verify the bank transfer and mark the order paid before the platform issues licenses.
 
 ## 4. Publish Vite build into Laravel public directory
 
