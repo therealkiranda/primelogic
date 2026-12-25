@@ -31,13 +31,13 @@ class ApiController extends Controller {
  public function me(Request $r){return response()->json(['user'=>$r->user()]);}
  public function forgotPassword(Request $r){
   $v=$r->validate(['email'=>'required|email|max:190']);
-  try{\\Illuminate\\Support\\Facades\\Password::sendResetLink($v);}catch(\\Throwable $e){report($e);return response()->json(['message'=>'Password reset email is temporarily unavailable. Contact support.'],503);}
+  try{\Illuminate\Support\Facades\Password::sendResetLink($v);}catch(\Throwable $e){report($e);return response()->json(['message'=>'Password reset email is temporarily unavailable. Contact support.'],503);}
   return response()->json(['message'=>'If an account exists for this email, password reset instructions have been sent.']);
  }
  public function resetPassword(Request $r){
   $v=$r->validate(['token'=>'required|string','email'=>'required|email|max:190','password'=>'required|string|min:10|confirmed']);
-  $status=\\Illuminate\\Support\\Facades\\Password::reset($v,function($user,$password){$user->forceFill(['password'=>Hash::make($password)])->save();$user->tokens()->delete();});
-  if($status!==\\Illuminate\\Support\\Facades\\Password::PASSWORD_RESET)return response()->json(['message'=>__($status)],422);
+  $status=\Illuminate\Support\Facades\Password::reset($v,function($user,$password){$user->forceFill(['password'=>Hash::make($password)])->save();$user->tokens()->delete();});
+  if($status!==\Illuminate\Support\Facades\Password::PASSWORD_RESET)return response()->json(['message'=>__($status)],422);
   return response()->json(['message'=>'Password reset successfully. You can now sign in.']);
  }
  public function products(Request $r){$q=Product::where('status','published');if($r->filled('q'))$q->where(fn($x)=>$x->where('name','like','%'.$r->q.'%')->orWhere('summary','like','%'.$r->q.'%'));if($r->filled('category'))$q->where('category',$r->category);return $q->orderByDesc('featured')->orderBy('name')->paginate(min((int)$r->input('per_page',20),100));}
@@ -126,7 +126,7 @@ class ApiController extends Controller {
   if($domain==='localhost')return true;
   if(filter_var($domain,FILTER_VALIDATE_IP))return true;
   if(strlen($domain)>253)return false;
-  return (bool)preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/',$domain);
+  return (bool)preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/',$domain);
  }
  public function createLicense(Request $r){
   $v=$r->validate(['user_id'=>'required|exists:users,id','product_id'=>'required|exists:products,id','type'=>'required|in:perpetual,subscription','activation_limit'=>'nullable|integer|min:1|max:1000','expires_at'=>'nullable|date','maintenance_until'=>'nullable|date','order_id'=>'nullable|exists:orders,id']);
