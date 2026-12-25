@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-VERSION="1.0.0"
 DOMAIN="primelogic.com.np"
 REPO_URL="https://github.com/therealkiranda/primelogic.git"
 RELEASE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VERSION="$(cat "$RELEASE_ROOT/VERSION")"
 APP_DIR="${APP_DIR:-/home/primelogic/app}"
 LOG_FILE="/var/log/primelogic-install.log"
 exec > >(tee -a "$LOG_FILE") 2>&1
 say(){ printf '\n[Prime Logic] %s\n' "$*"; }
 fail(){ echo "ERROR: $*" >&2; exit 1; }
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'VERSION file is missing or invalid.'
 [[ ${EUID:-$(id -u)} -eq 0 ]] || fail 'Run: sudo bash install.sh'
 [[ ! -d /opt/hostpanel ]] || fail 'HostPanel detected. Do not run this standalone installer; follow HOSTPANEL-INSTALL.md to preserve HostPanel-managed Nginx configuration.'
 [[ -f "$RELEASE_ROOT/backend/artisan" && -f "$RELEASE_ROOT/frontend/package.json" ]] || fail 'Extract the complete release ZIP before running this script.'
@@ -68,6 +69,12 @@ GRANT ALL PRIVILEGES ON \`$DB_NAME\`.* TO '$DB_USER'@'127.0.0.1';
 FLUSH PRIVILEGES;
 SQL
 
+say 'Generating the Ed25519 license signing key pair'
+mapfile -t LICENSE_KEYS < <(php -r '$pair=sodium_crypto_sign_keypair(); echo base64_encode(sodium_crypto_sign_secretkey($pair)), PHP_EOL, base64_encode(sodium_crypto_sign_publickey($pair)), PHP_EOL;')
+[[ ${#LICENSE_KEYS[@]} -eq 2 && ${#LICENSE_KEYS[0]} -gt 0 && ${#LICENSE_KEYS[1]} -gt 0 ]] || fail 'Unable to generate license signing keys.'
+LICENSE_SIGNING_SECRET="${LICENSE_KEYS[0]}"
+LICENSE_PUBLIC_KEY="${LICENSE_KEYS[1]}"
+
 say 'Writing Laravel production environment'
 APP_KEY="base64:$(openssl rand -base64 32)"
 cat > "$APP_DIR/backend/.env" <<ENV
@@ -98,7 +105,8 @@ FRONTEND_URL=https://$DOMAIN
 INITIAL_ADMIN_NAME="$ADMIN_NAME"
 INITIAL_ADMIN_EMAIL=$ADMIN_EMAIL
 INITIAL_ADMIN_PASSWORD="$ADMIN_PASS"
-LICENSE_SIGNING_SECRET=
+LICENSE_SIGNING_SECRET=$LICENSE_SIGNING_SECRET
+LICENSE_PUBLIC_KEY=$LICENSE_PUBLIC_KEY
 ENV
 chmod 640 "$APP_DIR/backend/.env"
 
