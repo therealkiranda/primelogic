@@ -132,4 +132,11 @@ class ApiSmokeTest extends TestCase
             ->assertForbidden()
             ->assertJsonPath('message', 'This account is suspended. Contact Prime Logic support.');
     }
+    public function test_password_reset_does_not_claim_delivery_when_mailer_is_log_only(): void
+    {
+        config(['mail.default' => 'log']);
+        $this->postJson('/api/auth/forgot-password', ['email' => 'customer@primelogic.test'])
+            ->assertStatus(503)
+            ->assertJsonPath('message', 'Password reset email is not configured. Contact Prime Logic support.');
+    }
 }
