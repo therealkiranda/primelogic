@@ -29,6 +29,17 @@ class ApiController extends Controller {
  }
  public function logout(Request $r){$r->user()->currentAccessToken()?->delete();$this->audit($r,'auth.logout',$r->user());return response()->json(['message'=>'Logged out']);}
  public function me(Request $r){return response()->json(['user'=>$r->user()]);}
+ public function forgotPassword(Request $r){
+  $v=$r->validate(['email'=>'required|email|max:190']);
+  try{\\Illuminate\\Support\\Facades\\Password::sendResetLink($v);}catch(\\Throwable $e){report($e);return response()->json(['message'=>'Password reset email is temporarily unavailable. Contact support.'],503);}
+  return response()->json(['message'=>'If an account exists for this email, password reset instructions have been sent.']);
+ }
+ public function resetPassword(Request $r){
+  $v=$r->validate(['token'=>'required|string','email'=>'required|email|max:190','password'=>'required|string|min:10|confirmed']);
+  $status=\\Illuminate\\Support\\Facades\\Password::reset($v,function($user,$password){$user->forceFill(['password'=>Hash::make($password)])->save();$user->tokens()->delete();});
+  if($status!==\\Illuminate\\Support\\Facades\\Password::PASSWORD_RESET)return response()->json(['message'=>__($status)],422);
+  return response()->json(['message'=>'Password reset successfully. You can now sign in.']);
+ }
  public function products(Request $r){$q=Product::where('status','published');if($r->filled('q'))$q->where(fn($x)=>$x->where('name','like','%'.$r->q.'%')->orWhere('summary','like','%'.$r->q.'%'));if($r->filled('category'))$q->where('category',$r->category);return $q->orderByDesc('featured')->orderBy('name')->paginate(min((int)$r->input('per_page',20),100));}
  public function product(string $slug){return Product::where('slug',$slug)->where('status','published')->firstOrFail();}
  public function contact(Request $r){$v=$r->validate(['name'=>'required|string|max:120','email'=>'required|email|max:190','phone'=>'nullable|string|max:40','subject'=>'nullable|string|max:190','message'=>'required|string|max:10000']);$ticket=SupportTicket::create(['user_id'=>$r->user()?->id,'subject'=>$v['subject']??'Website enquiry: '.$v['name'],'message'=>"Name: {$v['name']}\nEmail: {$v['email']}\nPhone: ".($v['phone']??'')."\n\n{$v['message']}",'status'=>'open','priority'=>'normal']);return response()->json(['message'=>'Enquiry received.','reference'=>$ticket->id],201);}
