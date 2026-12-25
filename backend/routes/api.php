@@ -6,6 +6,8 @@ Route::get('/health', fn () => response()->json(['status' => 'ok', 'application'
 Route::prefix('public')->group(function(){Route::get('/config',[API::class,'publicConfig']);Route::get('/products',[API::class,'products']);Route::get('/products/{slug}',[API::class,'product']);Route::get('/pages/{slug}',[API::class,'publicPage']);});
 Route::post('/auth/register',[API::class,'register'])->middleware('throttle:5,1,register');
 Route::post('/auth/login',[API::class,'login'])->middleware('throttle:10,1,login');
+Route::post('/auth/forgot-password',[API::class,'forgotPassword'])->middleware('throttle:5,1,password-reset');
+Route::post('/auth/reset-password',[API::class,'resetPassword'])->middleware('throttle:5,1,password-reset');
 Route::post('/contact',[API::class,'contact'])->middleware('throttle:5,1,contact');
 Route::post('/licenses/activate',[API::class,'activateLicense'])->middleware('throttle:20,1,activate');
 Route::post('/licenses/validate',[API::class,'validateLicense'])->middleware('throttle:60,1,validate');
