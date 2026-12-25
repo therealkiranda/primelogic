@@ -7,7 +7,7 @@ import { ArrowUpRight, Bell, BarChart3, ChevronRight, FileText, KeyRound, Layout
 import { Helmet } from 'react-helmet-async';
 import { AdminManage } from './AdminManage';
 import { CmsManager } from './CmsManager';
-const adminNav=[['Overview','/admin',LayoutDashboard],['Products','/admin/products',Package],['Orders','/admin/orders',ShoppingCart],['Customers','/admin/customers',Users],['Licensing','/admin/licenses',KeyRound],['Support','/admin/support',LifeBuoy],['Content / CMS','/admin/cms',FileText],['Security Center','/admin/security',ShieldCheck],['Settings','/admin/settings',Settings],['System Updates','/admin/updates',RefreshCw]] as const;
+const adminNav=[['Overview','/admin',LayoutDashboard],['Products','/admin/products',Package],['Product Releases','/admin/releases',Package],['Orders','/admin/orders',ShoppingCart],['Customers','/admin/customers',Users],['Licensing','/admin/licenses',KeyRound],['Support','/admin/support',LifeBuoy],['Content / CMS','/admin/cms',FileText],['Security Center','/admin/security',ShieldCheck],['Settings','/admin/settings',Settings],['System Updates','/admin/updates',RefreshCw]] as const;
 export function AdminLayout(){
  const [authorized,setAuthorized]=useState(false); const [checking,setChecking]=useState(true); const [mobileMenuOpen,setMobileMenuOpen]=useState(false); const navigate=useNavigate();
  useEffect(()=>{let active=true; api.get<{user:{role:string}}>('/auth/me').then(r=>{if(!active)return;if(!['admin','super_admin'].includes(r.user.role)){localStorage.removeItem('pl_access_token');navigate('/login',{replace:true});return;}setAuthorized(true);}).catch(()=>navigate('/login',{replace:true})).finally(()=>{if(active)setChecking(false)});return()=>{active=false}},[navigate]);
