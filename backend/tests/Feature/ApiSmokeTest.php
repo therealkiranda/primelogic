@@ -261,7 +261,7 @@ class ApiSmokeTest extends TestCase
         $this->postJson('/api/licenses/activate', $request)
             ->assertOk()
             ->assertJsonPath('valid', true)
-            ->assertJsonStructure(['payload' => ['license_id', 'product', 'domain'], 'signature']);
+            ->assertJsonStructure(['payload' => ['license_id', 'product', 'domain'], 'signed_payload', 'signature', 'signature_algorithm']);
         $this->postJson('/api/licenses/validate', $request)->assertOk()->assertJsonPath('valid', true);
         $this->postJson('/api/licenses/validate', array_merge($request, ['domain' => 'other.example.com']))->assertForbidden();
         $this->postJson('/api/licenses/validate', array_merge($request, ['instance_id' => 'different-instance']))->assertForbidden();
