@@ -156,7 +156,7 @@ class ApiSmokeTest extends TestCase
             'role' => 'customer',
             'status' => 'active',
         ]);
-        $order = \\App\\Models\\Order::create([
+        $order = \App\Models\Order::create([
             'user_id' => $owner->id,
             'number' => 'PL-TEST-INV001',
             'currency' => 'NPR',
