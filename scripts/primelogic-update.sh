@@ -152,6 +152,8 @@ chown -R "$WEB_USER":"$(id -gn "$WEB_USER")" "$APP_DIR/backend/app" "$APP_DIR/ba
 (cd "$APP_DIR/backend" && sudo -u "$WEB_USER" "$PHP_BIN" artisan queue:restart) || true
 systemctl restart primelogic-queue.service 2>/dev/null || true
 (cd "$APP_DIR/backend" && sudo -u "$WEB_USER" "$PHP_BIN" artisan up) || fail "Could not leave maintenance mode."
+# Keep the root-owned systemd runner in sync with the verified application copy.
+install -o root -g root -m 0755 "$APP_DIR/scripts/primelogic-update.sh" /usr/local/sbin/primelogic-update || fail "Could not refresh the installed updater runner."
 cp "$APP_DIR/VERSION" "$BACKUP_ROOT/version-$STAMP.txt"
 write_status "$("$PHP_BIN" -r 'echo json_encode(["state"=>"completed","current_version"=>$argv[1],"installed_version"=>$argv[2],"finished_at"=>date(DATE_ATOM),"backup"=>$argv[3]]);' "$CURRENT" "$VERSION")"
 "$PHP_BIN" -r '$p=$argv[1];$h=is_file($p)?json_decode(file_get_contents($p),true):[];array_unshift($h,["version"=>$argv[2],"installed_at"=>date(DATE_ATOM),"backup"=>$argv[3]]);file_put_contents($p,json_encode(array_slice($h,0,20),JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));' "$STATUS_DIR/history.json" "$VERSION" "$CODE_BACKUP"
