@@ -140,4 +140,38 @@ class ApiSmokeTest extends TestCase
             ->assertStatus(503)
             ->assertJsonPath('message', 'Password reset email is not configured. Contact Prime Logic support.');
     }
+    public function test_customer_invoice_is_private_to_its_order_owner(): void
+    {
+        $owner = User::create([
+            'name' => 'Invoice Owner',
+            'email' => 'invoice-owner@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+        $other = User::create([
+            'name' => 'Other Customer',
+            'email' => 'other-invoice@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+        $order = \\App\\Models\\Order::create([
+            'user_id' => $owner->id,
+            'number' => 'PL-TEST-INV001',
+            'currency' => 'NPR',
+            'subtotal' => 2500,
+            'tax' => 0,
+            'total' => 2500,
+            'status' => 'pending',
+            'payment_status' => 'unpaid',
+        ]);
+
+        $this->actingAs($owner)->get('/api/customer/orders/'.$order->id.'/invoice')
+            ->assertOk()
+            ->assertSee('INV-PL-TEST-INV001')
+            ->assertSee('Invoice Owner');
+        $this->actingAs($other)->getJson('/api/customer/orders/'.$order->id.'/invoice')
+            ->assertNotFound();
+    }
 }
