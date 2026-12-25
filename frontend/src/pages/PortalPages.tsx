@@ -1,16 +1,16 @@
 import type { ReactNode, FormEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useNavigate } from 'react-router-dom';
-import { Activity, ArrowRight, CircleHelp, FileText, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Package, ShieldCheck, UserRound } from 'lucide-react';
+import { Activity, ArrowRight, CircleHelp, Download, FileText, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Package, ShieldCheck, UserRound } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
-import { api } from '../lib/api';
+import { api, downloadFile } from '../lib/api';
 
 type User = { id:number; name:string; email:string; company?:string|null; role:string };
 type Order = { id:number; number:string; currency:string; total:string|number; status:string; payment_status:string; created_at:string; items:{product_name:string;quantity:number}[] };
 type License = { id:number; key_prefix:string; type:string; status:string; expires_at:string|null; maintenance_until:string|null; product?:{name:string}; activations:{domain:string;environment:string;status:string}[] };
-type Ticket = { id:number; subject:string; message:string; admin_reply?:string|null; status:string; created_at:string };
+type Ticket = { id:number; subject:string; message:string; admin_reply?:string|null; status:string; created_at:string };\ntype Release = { id:number; version:string; title:string; file_name:string; file_size:number; sha256:string; published_at:string|null; product?:{name:string} };
 type Page<T> = { data:T[] };
-const nav=[['Overview','/portal',LayoutDashboard],['Orders','/portal/orders',Package],['Licenses','/portal/licenses',KeyRound],['Invoices','/portal/invoices',FileText],['Support','/portal/support',LifeBuoy],['Profile','/portal/profile',UserRound]] as const;
+const nav=[['Overview','/portal',LayoutDashboard],['Orders','/portal/orders',Package],['Downloads','/portal/downloads',Download],['Licenses','/portal/licenses',KeyRound],['Invoices','/portal/invoices',FileText],['Support','/portal/support',LifeBuoy],['Profile','/portal/profile',UserRound]] as const;
 const money=(n:number|string,c='NPR')=>new Intl.NumberFormat('en-US',{style:'currency',currency:c,maximumFractionDigits:2}).format(Number(n||0));
 const date=(v?:string|null)=>v?new Date(v).toLocaleDateString():'—';
 const statusClass=(s:string)=>['paid','active','fulfilled','answered','closed'].includes(s)?'status-green':'status-amber';
@@ -26,23 +26,23 @@ export function PortalLayout(){
 
 export function PortalPage({page}:{page:'overview'|'orders'|'downloads'|'licenses'|'invoices'|'support'|'profile'}){
  const title:Record<typeof page,string>={overview:'Overview',orders:'Your orders',downloads:'Downloads',licenses:'License management',invoices:'Invoices',support:'Support requests',profile:'Profile settings'};
- const [orders,setOrders]=useState<Order[]>([]); const [licenses,setLicenses]=useState<License[]>([]); const [tickets,setTickets]=useState<Ticket[]>([]); const [user,setUser]=useState<User|null>(null);
+ const [orders,setOrders]=useState<Order[]>([]); const [licenses,setLicenses]=useState<License[]>([]); const [tickets,setTickets]=useState<Ticket[]>([]); const [downloads,setDownloads]=useState<Release[]>([]); const [downloading,setDownloading]=useState<number|null>(null); const [user,setUser]=useState<User|null>(null);
  const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
  const [subject,setSubject]=useState(''); const [message,setMessage]=useState('');
  const [profile,setProfile]=useState({name:'',email:'',company:''});
  const load=useCallback(async()=>{setLoading(true);setError('');try{
-   const [o,l,t,u]=await Promise.all([
+   const [o,l,t,u,d]=await Promise.all([
     (page==='overview'||page==='orders'||page==='invoices')?api.get<Page<Order>>('/customer/orders'):Promise.resolve({data:[]} as Page<Order>),
     (page==='overview'||page==='licenses'||page==='downloads')?api.get<Page<License>>('/customer/licenses'):Promise.resolve({data:[]} as Page<License>),
     (page==='overview'||page==='support')?api.get<Page<Ticket>>('/customer/tickets'):Promise.resolve({data:[]} as Page<Ticket>),
     api.get<{user:User}>('/auth/me')
    ]);
-   setOrders(o.data||[]);setLicenses(l.data||[]);setTickets(t.data||[]);setUser(u.user);setProfile({name:u.user.name||'',email:u.user.email||'',company:u.user.company||''});
+   setOrders(o.data||[]);setLicenses(l.data||[]);setTickets(t.data||[]);setDownloads(d||[]);setUser(u.user);setProfile({name:u.user.name||'',email:u.user.email||'',company:u.user.company||''});
   }catch(e){setError(e instanceof Error?e.message:'Unable to load account data.')}finally{setLoading(false)}},[page]);
  useEffect(()=>{void load()},[load]);
  const submitTicket=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');setNotice('');try{await api.post('/customer/tickets',{subject,message});setSubject('');setMessage('');setNotice('Your support request has been submitted.');await load()}catch(e){setError(e instanceof Error?e.message:'Could not submit ticket.')}finally{setBusy(false)}};
  const saveProfile=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');setNotice('');try{const r=await api.put<{user:User}>('/customer/profile',profile);setUser(r.user);setNotice('Profile updated.')}catch(e){setError(e instanceof Error?e.message:'Could not update profile.')}finally{setBusy(false)}};
- const printInvoice=async(id:number)=>{const popup=window.open('about:blank','_blank');if(!popup){setError('Allow pop-ups to open the invoice.');return;}try{const html=await api.get<string>(`/customer/orders/${id}/invoice`);popup.document.open();popup.document.write(html);popup.document.close();}catch(e){popup.close();setError(e instanceof Error?e.message:'Unable to open invoice.')}};
+ const downloadRelease=async(release:Release)=>{setDownloading(release.id);setError('');try{await downloadFile(`/customer/releases/${release.id}/download`,release.file_name)}catch(e){setError(e instanceof Error?e.message:'Download failed.')}finally{setDownloading(null)}};\n const printInvoice=async(id:number)=>{const popup=window.open('about:blank','_blank');if(!popup){setError('Allow pop-ups to open the invoice.');return;}try{const html=await api.get<string>(`/customer/orders/${id}/invoice`);popup.document.open();popup.document.write(html);popup.document.close();}catch(e){popup.close();setError(e instanceof Error?e.message:'Unable to open invoice.')}};
  const heading=<div className="workspace-heading"><div><span className="eyebrow"><i/> CUSTOMER WORKSPACE</span><h1>{title[page]}</h1><p>Manage your Prime Logic products, purchases and account information.</p></div>{page==='overview'&&<Link to="/products" className="button button-primary">Explore products <ArrowRight size={16}/></Link>}</div>;
  if(loading)return <>{heading}<div className="workspace-panel">Loading your account data…</div></>;
  return <>{heading}{error&&<div className="inline-notice" role="alert">{error}</div>}{notice&&<div className="inline-notice" role="status">{notice}</div>}
@@ -50,7 +50,7 @@ export function PortalPage({page}:{page:'overview'|'orders'|'downloads'|'license
  {page==='orders'&&<DataTable headers={['Order','Items','Date','Amount','Payment','Status']} rows={orders.map(o=>[o.number,o.items.map(i=>i.product_name+' × '+i.quantity).join(', '),date(o.created_at),money(o.total,o.currency),o.payment_status,o.status])}/>}
  {page==='invoices'&&<div className="workspace-panel"><h3>Invoices & receipts</h3><p>Open an order invoice and use Print / Save as PDF in your browser.</p>{orders.map(o=><div className="portal-row" key={o.id}><div><b>INV-{o.number}</b><small>{date(o.created_at)} · {o.payment_status}</small></div><strong>{money(o.total,o.currency)}</strong><button className="button button-outline button-small" onClick={()=>void printInvoice(o.id)}>Open invoice</button></div>)}{!orders.length&&<p>No invoices are available until you place an order.</p>}</div>}
  {page==='licenses'&&<div className="workspace-panel"><h3>License entitlements</h3>{licenses.map(l=><div className="license-row" key={l.id}><div><b>{l.product?.name||'Product'}</b><small>{l.type} · Expires {date(l.expires_at)} · Maintenance until {date(l.maintenance_until)}</small><code>{l.key_prefix}•••••••• (full key is only shown at issuance)</code><small>{l.activations?.map(a=>a.domain+' ('+a.environment+')').join(', ')||'Not activated'}</small></div><span className={`status-pill ${statusClass(l.status)}`}>{l.status}</span></div>)}{!licenses.length&&<p>No licenses have been issued to this account yet.</p>}</div>}
- {page==='downloads'&&<div className="workspace-panel"><h3>Product downloads</h3><p>Protected release downloads are not yet available. Download distribution will appear here when a product release is published and linked to your entitlement.</p></div>}
+ {page==='downloads'&&<div className="workspace-panel"><h3>Licensed product downloads</h3><p>Only published releases for products with an active license appear here.</p>{downloads.map(r=><div className="portal-row" key={r.id}><div className="portal-product-icon"><Package size={18}/></div><div><b>{r.product?.name||'Product'} · v{r.version}</b><small>{r.title} · {r.file_name} · {new Intl.NumberFormat().format(r.file_size)} bytes · Published {date(r.published_at)}</small><small>SHA-256: {r.sha256}</small></div><button className="button button-primary button-small" disabled={downloading!==null} onClick={()=>void downloadRelease(r)}>{downloading===r.id?'Downloading…':'Download'}</button></div>)}{!downloads.length&&<p>No product releases are currently available for your active licenses.</p>}</div>}
  {page==='support'&&<><div className="workspace-panel"><h3>Submit a support request</h3><form className="profile-form" onSubmit={submitTicket}><label>Subject<input required maxLength={190} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>Message<textarea required rows={5} maxLength={10000} value={message} onChange={e=>setMessage(e.target.value)}/></label><button className="button button-primary" disabled={busy}>{busy?'Submitting…':'Create ticket'}</button></form></div><div className="workspace-panel"><h3>Your tickets</h3>{tickets.map(t=><div className="portal-row" key={t.id}><div><b>#{t.id} · {t.subject}</b><small>{date(t.created_at)} · {t.message}</small>{t.admin_reply&&<small>Support reply: {t.admin_reply}</small>}</div><span className={`status-pill ${statusClass(t.status)}`}>{t.status}</span></div>)}{!tickets.length&&<p>No support requests yet.</p>}</div></>}
  {page==='profile'&&<form className="workspace-panel profile-form" onSubmit={saveProfile}><h3>Personal information</h3><label>Full name<input required value={profile.name} onChange={e=>setProfile({...profile,name:e.target.value})}/></label><label>Email address<input required type="email" value={profile.email} onChange={e=>setProfile({...profile,email:e.target.value})}/></label><label>Company<input value={profile.company} onChange={e=>setProfile({...profile,company:e.target.value})}/></label><button className="button button-primary" disabled={busy}>{busy?'Saving…':'Save changes'}</button><div className="security-summary"><ShieldCheck/><span><b>Security settings</b><small>Password reset and multi-factor authentication are not currently enabled.</small></span></div></form>}
  </>;
