@@ -174,4 +174,54 @@ class ApiSmokeTest extends TestCase
         $this->actingAs($other)->getJson('/api/customer/orders/'.$order->id.'/invoice')
             ->assertNotFound();
     }
+
+    public function test_private_release_download_requires_an_active_product_license(): void
+    {
+        Storage::fake('local');
+        $owner = User::create([
+            'name' => 'Licensed Download Owner',
+            'email' => 'download-owner@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+        $other = User::create([
+            'name' => 'Unlicensed Customer',
+            'email' => 'download-other@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+        $product = Product::create(['name' => 'Download Product', 'slug' => 'download-product', 'billing' => 'one-time', 'status' => 'published']);
+        License::create([
+            'user_id' => $owner->id,
+            'product_id' => $product->id,
+            'key_hash' => hash('sha256', 'PL-TEST-DOWNLOAD-KEY'),
+            'key_prefix' => 'PL-TEST',
+            'type' => 'perpetual',
+            'status' => 'active',
+            'activation_limit' => 1,
+            'starts_at' => now(),
+        ]);
+        $path = 'product-releases/'.$product->id.'/release.zip';
+        Storage::disk('local')->put($path, 'test package bytes');
+        $release = ProductRelease::create([
+            'product_id' => $product->id,
+            'version' => '1.0.1',
+            'title' => 'Test release',
+            'file_path' => $path,
+            'file_name' => 'download-product-1.0.1.zip',
+            'file_size' => 18,
+            'sha256' => hash('sha256', 'test package bytes'),
+            'status' => 'published',
+            'is_latest' => true,
+            'published_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->get('/api/customer/releases/'.$release->id.'/download')
+            ->assertOk()
+            ->assertDownload('download-product-1.0.1.zip');
+        $this->actingAs($other)->getJson('/api/customer/releases/'.$release->id.'/download')
+            ->assertForbidden();
+    }
 }
