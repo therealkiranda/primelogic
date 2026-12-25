@@ -83,7 +83,7 @@ class ApiController extends Controller {
  public function adminCustomers(){return User::where('role','customer')->latest()->paginate(50);}
  public function adminReleases(){return ProductRelease::with('product')->latest()->paginate(50);}
  public function uploadRelease(Request $r){
-  $v=$r->validate(['product_id'=>'required|exists:products,id','version'=>'required|string|max:40','title'=>'required|string|max:190','notes'=>'nullable|string|max:20000','status'=>'required|in:draft,published','package'=>'required|file|mimes:zip|max:512000']);
+  $v=$r->validate(['product_id'=>'required|exists:products,id','version'=>'required|string|max:40','title'=>'required|string|max:190','notes'=>'nullable|string|max:20000','status'=>'required|in:draft,published','package'=>'required|file|mimes:zip|max:102400']);
   $product=Product::findOrFail($v['product_id']);
   $file=$r->file('package');
   $extension=strtolower($file->getClientOriginalExtension());
