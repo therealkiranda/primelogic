@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { Outlet, NavLink, Link } from 'react-router-dom';
-import { ArrowUpRight, Bell, BarChart3, ChevronRight, FileText, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Menu, Package, RefreshCw, Settings, ShieldCheck, ShoppingCart, Users, X } from 'lucide-react';
+import { ArrowUpRight, Bell, BarChart3, ChevronRight, FileText, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Menu, Package, RefreshCw, Settings, ShieldCheck, ShoppingCart, Globe, Users, X } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { AdminManage } from './AdminManage';
 import { CmsManager } from './CmsManager';
