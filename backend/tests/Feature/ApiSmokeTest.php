@@ -227,4 +227,44 @@ class ApiSmokeTest extends TestCase
         $this->actingAs($other)->getJson('/api/customer/releases/'.$release->id.'/download')
             ->assertForbidden();
     }
+
+    public function test_license_validation_is_bound_to_domain_and_instance_identity(): void
+    {
+        $owner = User::create([
+            'name' => 'License Owner',
+            'email' => 'license-check@primelogic.test',
+            'password' => Hash::make('VeryStrongPassword123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+        $product = Product::create(['name' => 'License Product', 'slug' => 'license-product', 'billing' => 'one-time', 'status' => 'published']);
+        $licenseKey = 'PL-TEST-LICENSE-KEY-1234';
+        License::create([
+            'user_id' => $owner->id,
+            'product_id' => $product->id,
+            'key_hash' => hash('sha256', strtoupper($licenseKey)),
+            'key_prefix' => 'PL-TEST',
+            'type' => 'perpetual',
+            'status' => 'active',
+            'activation_limit' => 1,
+            'starts_at' => now(),
+        ]);
+        $pair = sodium_crypto_sign_keypair();
+        config(['services.license.signing_secret' => base64_encode(sodium_crypto_sign_secretkey($pair))]);
+        $request = [
+            'license_key' => $licenseKey,
+            'domain' => 'customer.example.com',
+            'environment' => 'production',
+            'instance_id' => 'customer-instance-identity-01',
+        ];
+
+        $this->postJson('/api/licenses/activate', $request)
+            ->assertOk()
+            ->assertJsonPath('valid', true)
+            ->assertJsonStructure(['payload' => ['license_id', 'product', 'domain'], 'signature']);
+        $this->postJson('/api/licenses/validate', $request)->assertOk()->assertJsonPath('valid', true);
+        $this->postJson('/api/licenses/validate', array_merge($request, ['domain' => 'other.example.com']))->assertForbidden();
+        $this->postJson('/api/licenses/validate', array_merge($request, ['instance_id' => 'different-instance']))->assertForbidden();
+        $this->assertDatabaseCount('license_activations', 1);
+    }
 }
