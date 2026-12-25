@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, FilePlus2, RefreshCw, Save } from 'lucide-react';
+import { ArrowLeft, FilePlus2, RefreshCw } from 'lucide-react';
 import { api } from '../lib/api';
 
 type SitePage = {
