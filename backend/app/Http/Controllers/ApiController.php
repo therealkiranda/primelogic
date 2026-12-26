@@ -79,16 +79,19 @@ class ApiController extends Controller {
   $days=max(7,min(90,(int)$r->query('days',30)));
   $start=now()->subDays($days-1)->startOfDay();
   $end=now()->endOfDay();
-  $orders=Order::query()->whereBetween('created_at',[$start,$end])->selectRaw("DATE(created_at) as day, COUNT(*) as order_count, SUM(CASE WHEN payment_status = 'paid' THEN total ELSE 0 END) as revenue")->groupBy('day')->get()->keyBy('day');
+  $orders=Order::query()->whereBetween('created_at',[$start,$end])->selectRaw('DATE(created_at) as day, COUNT(*) as order_count')->groupBy('day')->get()->keyBy('day');
+  $revenue=Order::query()->where('payment_status','paid')->whereBetween('created_at',[$start,$end])->selectRaw('DATE(created_at) as day, currency, SUM(total) as revenue')->groupBy('day','currency')->get()->groupBy('day');
   $customers=User::query()->where('role','customer')->whereBetween('created_at',[$start,$end])->selectRaw('DATE(created_at) as day, COUNT(*) as total')->groupBy('day')->pluck('total','day');
   $licenses=License::query()->whereBetween('created_at',[$start,$end])->selectRaw('DATE(created_at) as day, COUNT(*) as total')->groupBy('day')->pluck('total','day');
   $rows=[];
   for($i=0;$i<$days;$i++){
    $day=$start->copy()->addDays($i)->toDateString();
-   $order=$orders->get($day);
-   $rows[]=['date'=>$day,'orders'=>(int)($order->order_count??0),'revenue'=>(float)($order->revenue??0),'customers'=>(int)($customers[$day]??0),'licenses'=>(int)($licenses[$day]??0)];
+   $currencyRows=$revenue->get($day,collect());
+   $npr=(float)($currencyRows->firstWhere('currency','NPR')->revenue??0);
+   $usd=(float)($currencyRows->firstWhere('currency','USD')->revenue??0);
+   $rows[]=['date'=>$day,'orders'=>(int)($orders->get($day)->order_count??0),'revenue_npr'=>$npr,'revenue_usd'=>$usd,'customers'=>(int)($customers[$day]??0),'licenses'=>(int)($licenses[$day]??0)];
   }
-  return response()->json(['days'=>$rows,'totals'=>['orders'=>array_sum(array_column($rows,'orders')),'revenue'=>array_sum(array_column($rows,'revenue')),'customers'=>array_sum(array_column($rows,'customers')),'licenses'=>array_sum(array_column($rows,'licenses'))]]);
+  return response()->json(['days'=>$rows,'totals'=>['orders'=>array_sum(array_column($rows,'orders')),'revenue_npr'=>array_sum(array_column($rows,'revenue_npr')),'revenue_usd'=>array_sum(array_column($rows,'revenue_usd')),'customers'=>array_sum(array_column($rows,'customers')),'licenses'=>array_sum(array_column($rows,'licenses'))]]);
  }
  public function adminDashboard(){return response()->json(['customers'=>User::where('role','customer')->count(),'products'=>Product::count(),'orders'=>Order::count(),'pending_orders'=>Order::where('status','pending')->count(),'licenses'=>License::count(),'open_tickets'=>SupportTicket::whereIn('status',['open','in_progress'])->count(),'recent_orders'=>Order::with('user')->latest()->limit(10)->get()]);}
  public function adminProducts(){return Product::latest()->paginate(50);}
