@@ -1,5 +1,5 @@
 export const siteConfig = {
-  name: "Prime Logic",
+  name: "Primelogic",
   legalName: "Divine Skill Development Hub Pvt. Ltd.",
   tagline: "Building Tomorrow's Digital World.",
   email: import.meta.env.VITE_CONTACT_EMAIL || "info@primelogic.com.np",
