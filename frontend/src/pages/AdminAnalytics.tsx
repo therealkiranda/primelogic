@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { api } from '../lib/api';
 
 type Point = { date: string; orders: number; revenue: number; customers: number; licenses: number };
@@ -59,7 +59,7 @@ export function AdminAnalytics() {
           <text x="12" y="207" fill="currentColor" opacity=".55" fontSize="10">{data.days[0]?.date}</text>
           <text x="628" y="207" fill="currentColor" opacity=".55" fontSize="10" textAnchor="end">{data.days[data.days.length-1]?.date}</text>
         </svg>
-        <div className="admin-chart-legend"><span><i style={{'--legend':'#2563eb'} as React.CSSProperties}/>Revenue</span><span><i style={{'--legend':'#16a34a'} as React.CSSProperties}/>Orders</span><span><i style={{'--legend':'#a855f7'} as React.CSSProperties}/>Customers</span></div>
+        <div className="admin-chart-legend"><span><i style={{'--legend':'#2563eb'} as CSSProperties}/>Revenue</span><span><i style={{'--legend':'#16a34a'} as React.CSSProperties}/>Orders</span><span><i style={{'--legend':'#a855f7'} as React.CSSProperties}/>Customers</span></div>
       </div>
     </>}
   </section>;
