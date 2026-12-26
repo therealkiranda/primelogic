@@ -75,6 +75,24 @@ class ApiController extends Controller {
    $this->audit($r,'order.created',$o,['total'=>$o->total,'currency'=>$o->currency]);return response()->json(['order'=>$o->load('items'),'message'=>'Order created. Payment is pending manual/provider confirmation.'],201);
   });
  }
+ public function adminAnalytics(Request $r){
+  $days=max(7,min(90,(int)$r->query('days',30)));
+  $start=now()->subDays($days-1)->startOfDay();
+  $end=now()->endOfDay();
+  $orders=Order::query()->whereBetween('created_at',[$start,$end])->selectRaw('DATE(created_at) as day, COUNT(*) as order_count')->groupBy('day')->get()->keyBy('day');
+  $revenue=Order::query()->where('payment_status','paid')->whereBetween('created_at',[$start,$end])->selectRaw('DATE(created_at) as day, currency, SUM(total) as revenue')->groupBy('day','currency')->get()->groupBy('day');
+  $customers=User::query()->where('role','customer')->whereBetween('created_at',[$start,$end])->selectRaw('DATE(created_at) as day, COUNT(*) as total')->groupBy('day')->pluck('total','day');
+  $licenses=License::query()->whereBetween('created_at',[$start,$end])->selectRaw('DATE(created_at) as day, COUNT(*) as total')->groupBy('day')->pluck('total','day');
+  $rows=[];
+  for($i=0;$i<$days;$i++){
+   $day=$start->copy()->addDays($i)->toDateString();
+   $currencyRows=$revenue->get($day,collect());
+   $npr=(float)($currencyRows->firstWhere('currency','NPR')?->revenue??0);
+   $usd=(float)($currencyRows->firstWhere('currency','USD')?->revenue??0);
+   $rows[]=['date'=>$day,'orders'=>(int)($orders->get($day)?->order_count??0),'revenue_npr'=>$npr,'revenue_usd'=>$usd,'customers'=>(int)($customers[$day]??0),'licenses'=>(int)($licenses[$day]??0)];
+  }
+  return response()->json(['days'=>$rows,'totals'=>['orders'=>array_sum(array_column($rows,'orders')),'revenue_npr'=>array_sum(array_column($rows,'revenue_npr')),'revenue_usd'=>array_sum(array_column($rows,'revenue_usd')),'customers'=>array_sum(array_column($rows,'customers')),'licenses'=>array_sum(array_column($rows,'licenses'))]]);
+ }
  public function adminDashboard(){return response()->json(['customers'=>User::where('role','customer')->count(),'products'=>Product::count(),'orders'=>Order::count(),'pending_orders'=>Order::where('status','pending')->count(),'licenses'=>License::count(),'open_tickets'=>SupportTicket::whereIn('status',['open','in_progress'])->count(),'recent_orders'=>Order::with('user')->latest()->limit(10)->get()]);}
  public function adminProducts(){return Product::latest()->paginate(50);}
  public function saveProduct(Request $r,?int $id=null){$v=$r->validate(['name'=>'required|string|max:190','slug'=>'required|string|max:190|alpha_dash|unique:products,slug'.($id?','.$id:''),'category'=>'nullable|string|max:100','summary'=>'nullable|string|max:500','description'=>'nullable|string','features'=>'nullable|array','price_npr'=>'nullable|numeric|min:0','price_usd'=>'nullable|numeric|min:0','billing'=>'required|in:one-time,monthly,yearly','deployment'=>'nullable|in:self-hosted,saas,both','version'=>'nullable|string|max:40','status'=>'required|in:draft,published,archived','featured'=>'boolean','activation_limit'=>'integer|min:1|max:1000','maintenance_months'=>'integer|min:0|max:120']);$p=$id?Product::findOrFail($id):new Product();$p->fill($v);$p->save();$this->audit($r,$id?'product.updated':'product.created',$p);return response()->json($p,$id?200:201);}

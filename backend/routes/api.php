@@ -18,6 +18,7 @@ Route::middleware(['auth:sanctum','active.account'])->group(function(){
  Route::post('/checkout/intent',[API::class,'checkout']);
  Route::prefix('admin')->middleware('admin')->group(function(){
   Route::get('/dashboard',[API::class,'adminDashboard']);
+  Route::get('/analytics',[API::class,'adminAnalytics']);
   Route::get('/products',[API::class,'adminProducts']);Route::get('/releases',[API::class,'adminReleases']);Route::post('/releases',[API::class,'uploadRelease']);Route::put('/releases/{id}',[API::class,'updateRelease']);Route::post('/products',[API::class,'saveProduct']);Route::put('/products/{id}',[API::class,'saveProduct']);
   Route::get('/orders',[API::class,'adminOrders']);Route::put('/orders/{id}',[API::class,'updateOrder']);
   Route::get('/customers',[API::class,'adminCustomers']);Route::put('/customers/{id}',[API::class,'updateCustomer']);Route::get('/licenses',[API::class,'adminLicenses']);Route::post('/licenses',[API::class,'createLicense']);Route::put('/licenses/{id}/revoke',[API::class,'revokeLicense']);
