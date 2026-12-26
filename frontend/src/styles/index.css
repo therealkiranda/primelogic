@@ -451,3 +451,7 @@ html, body { overflow-x:clip; overscroll-behavior-y:auto; }
 .admin-analytics-error,.admin-analytics-empty{padding:20px;text-align:center;color:var(--muted);font-size:11px}
 @media(max-width:760px){.admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.admin-stat{min-height:130px;padding:14px!important}.admin-stat strong{font-size:25px!important}.admin-analytics-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-analytics-head{display:grid}.admin-analytics-controls{width:100%}.admin-analytics-controls button{flex:1}.admin-chart-wrap{padding:10px}}
 @media(max-width:360px){.admin-stat-grid{grid-template-columns:1fr!important}}
+
+@media(min-width:761px){.admin-stat-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.admin-analytics-summary{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:760px){.admin-analytics-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
