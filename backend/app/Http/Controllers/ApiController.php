@@ -87,9 +87,9 @@ class ApiController extends Controller {
   for($i=0;$i<$days;$i++){
    $day=$start->copy()->addDays($i)->toDateString();
    $currencyRows=$revenue->get($day,collect());
-   $npr=(float)($currencyRows->firstWhere('currency','NPR')->revenue??0);
-   $usd=(float)($currencyRows->firstWhere('currency','USD')->revenue??0);
-   $rows[]=['date'=>$day,'orders'=>(int)($orders->get($day)->order_count??0),'revenue_npr'=>$npr,'revenue_usd'=>$usd,'customers'=>(int)($customers[$day]??0),'licenses'=>(int)($licenses[$day]??0)];
+   $npr=(float)($currencyRows->firstWhere('currency','NPR')?->revenue??0);
+   $usd=(float)($currencyRows->firstWhere('currency','USD')?->revenue??0);
+   $rows[]=['date'=>$day,'orders'=>(int)($orders->get($day)?->order_count??0),'revenue_npr'=>$npr,'revenue_usd'=>$usd,'customers'=>(int)($customers[$day]??0),'licenses'=>(int)($licenses[$day]??0)];
   }
   return response()->json(['days'=>$rows,'totals'=>['orders'=>array_sum(array_column($rows,'orders')),'revenue_npr'=>array_sum(array_column($rows,'revenue_npr')),'revenue_usd'=>array_sum(array_column($rows,'revenue_usd')),'customers'=>array_sum(array_column($rows,'customers')),'licenses'=>array_sum(array_column($rows,'licenses'))]]);
  }
