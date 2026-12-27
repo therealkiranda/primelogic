@@ -1,7 +1,7 @@
 import type { ReactNode, FormEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useNavigate } from 'react-router-dom';
-import { Activity, ArrowRight, CircleHelp, Download, FileText, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Package, ShieldCheck, UserRound } from 'lucide-react';
+import { Activity, ArrowRight, CircleHelp, Download, FileText, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Menu, Package, ShieldCheck, UserRound, X } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { api, downloadFile } from '../lib/api';
 
@@ -17,12 +17,12 @@ const date=(v?:string|null)=>v?new Date(v).toLocaleDateString():'—';
 const statusClass=(s:string)=>['paid','active','fulfilled','answered','closed'].includes(s)?'status-green':'status-amber';
 
 export function PortalLayout(){
- const [user,setUser]=useState<User|null>(null); const [checking,setChecking]=useState(true); const navigate=useNavigate();
+ const [user,setUser]=useState<User|null>(null); const [checking,setChecking]=useState(true); const [mobileMenuOpen,setMobileMenuOpen]=useState(false); const navigate=useNavigate();
  useEffect(()=>{let active=true;api.get<{user:User}>('/auth/me').then(r=>{if(!active)return;if(r.user.role!=='customer'){navigate(r.user.role==='admin'||r.user.role==='super_admin'?'/admin':'/login',{replace:true});return;}setUser(r.user)}).catch(()=>navigate('/login',{replace:true})).finally(()=>{if(active)setChecking(false)});return()=>{active=false}},[navigate]);
  const logout=async()=>{try{await api.post('/auth/logout',{})}finally{localStorage.removeItem('pl_access_token');navigate('/login',{replace:true})}};
  if(checking)return <div className="auth-card"><p>Verifying customer session…</p></div>;
  if(!user)return null;
- return <div className="workspace"><Helmet><title>Customer Portal | Prime Logic</title></Helmet><aside className="workspace-sidebar"><Link to="/" className="workspace-brand"><span>PL</span><b>prime<span>logic</span></b></Link><div className="workspace-user"><div className="avatar">{user.name.slice(0,2).toUpperCase()}</div><div><b>{user.name}</b><small>Customer account</small></div></div><span className="sidebar-label">WORKSPACE</span><nav>{nav.map(([label,to,Icon])=><NavLink end={to==='/portal'} to={to} key={to}><Icon size={17}/>{label}</NavLink>)}</nav><div className="sidebar-bottom"><Link to="/support"><CircleHelp size={16}/> Help centre</Link><button type="button" onClick={()=>void logout()}><LogOut size={16}/> Sign out</button></div></aside><main className="workspace-main"><header className="workspace-topbar"><div><span>PRIME LOGIC / CUSTOMER PORTAL</span><b>Customer workspace</b></div><div><span className="avatar small-avatar">{user.name.slice(0,2).toUpperCase()}</span></div></header><div className="workspace-content"><Outlet context={{user,setUser}}/></div></main></div>;
+ return <div className="workspace"><Helmet><title>Customer Portal | Prime Logic</title></Helmet><aside className={"workspace-sidebar "+(mobileMenuOpen?"mobile-open":"")}><Link to="/" className="workspace-brand"><span>PL</span><b>prime<span>logic</span></b></Link><div className="workspace-user"><div className="avatar">{user.name.slice(0,2).toUpperCase()}</div><div><b>{user.name}</b><small>Customer account</small></div></div><span className="sidebar-label">WORKSPACE</span><nav>{nav.map(([label,to,Icon])=><NavLink end={to==='/portal'} to={to} key={to} onClick={()=>setMobileMenuOpen(false)}><Icon size={17}/>{label}</NavLink>)}</nav><div className="sidebar-bottom"><Link to="/support"><CircleHelp size={16}/> Help centre</Link><button type="button" onClick={()=>void logout()}><LogOut size={16}/> Sign out</button></div></aside>{mobileMenuOpen&&<button className="workspace-mobile-overlay" type="button" aria-label="Close navigation" onClick={()=>setMobileMenuOpen(false)}/>}<main className="workspace-main"><header className="workspace-topbar"><div className="workspace-topbar-title"><button type="button" className="workspace-mobile-menu" aria-label="Toggle navigation" aria-expanded={mobileMenuOpen} onClick={()=>setMobileMenuOpen(v=>!v)}>{mobileMenuOpen?<X size={19}/>:<Menu size={19}/>}</button><div><span>PRIMELOGIC / CUSTOMER PORTAL</span><b>Customer workspace</b></div></div><div><span className="avatar small-avatar">{user.name.slice(0,2).toUpperCase()}</span></div></header><div className="workspace-content"><Outlet context={{user,setUser}}/></div></main></div>;
 }
 
 export function PortalPage({page}:{page:'overview'|'orders'|'downloads'|'licenses'|'invoices'|'support'|'profile'}){
