@@ -551,3 +551,28 @@ html, body { overflow-x:clip; overscroll-behavior-y:auto; }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Customer workspace mobile drawer */
+.workspace-topbar-title{display:flex;align-items:center;gap:10px;min-width:0}
+.workspace-topbar-title>div{display:grid;gap:3px;min-width:0}
+.workspace-mobile-menu{display:none;width:36px;height:36px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);flex-shrink:0}
+.workspace-mobile-overlay{display:none}
+@media(max-width:760px){
+ .workspace{display:block!important;min-height:100dvh}
+ .workspace-sidebar{position:fixed!important;inset:0 auto 0 0;width:280px!important;max-width:86vw;height:100dvh;z-index:100;transform:translateX(-105%);transition:transform .22s ease;overflow-y:auto;overscroll-behavior:contain;box-shadow:18px 0 55px rgba(0,0,0,.25)}
+ .workspace-sidebar.mobile-open{transform:translateX(0)}
+ .workspace-mobile-menu{display:inline-flex}
+ .workspace-mobile-overlay{display:block;position:fixed;inset:0;z-index:90;border:0;background:rgba(3,8,18,.58);backdrop-filter:blur(2px)}
+ .workspace-main{width:100%!important;min-width:0;margin:0!important}
+ .workspace-topbar{height:66px;min-height:66px;padding:0 12px!important;display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .workspace-topbar-title{flex:1;overflow:hidden}
+ .workspace-topbar-title>div>span{font-size:7px!important;letter-spacing:.09em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .workspace-topbar-title>div>b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .workspace-content{min-width:0;padding:18px 12px!important}
+ .workspace-heading{display:flex;align-items:flex-start;flex-direction:column;gap:12px}
+ .workspace-heading h1{font-size:clamp(24px,7vw,32px);overflow-wrap:anywhere}
+ .workspace-panel{min-width:0;max-width:100%;overflow:hidden}
+ .portal-row{align-items:flex-start;flex-wrap:wrap;gap:10px}
+ .portal-row>div{min-width:0;flex:1 1 180px;overflow-wrap:anywhere}
+ .portal-row>strong,.portal-row>.status-pill{margin-left:auto}
+}
